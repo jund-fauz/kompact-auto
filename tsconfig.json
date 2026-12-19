@@ -1,11 +1,26 @@
 {
   "compilerOptions": {
+    "lib": ["ES2022"],
+    "target": "es2022",
+    "module": "Preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
     "allowJs": true,
-    "lib": ["ES2020"],
-    "noEmit": true
+    "checkJs": false,
+    "types": ["bun", "google-apps-script"],
+
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+
+    // j-kompact is read from its source, next to this repository (../j-kompact)
+    "paths": {
+      "@jund-fauz/j-kompact": ["../j-kompact/src/index.ts"]
+    }
   },
-  "include": [
-    "**/*",
-    "global.d.ts",
-  ]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "../j-kompact/global.d.ts"]
 }
