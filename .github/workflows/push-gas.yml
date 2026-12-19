@@ -1,6 +1,6 @@
 name: Push to Google Apps Script
 
-# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR, laid out like master-library),
+# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR),
 # pushes it to the Apps Script project with clasp and creates a version,
 # so the projects that use it as a library can pick it.
 # j-kompact is the version installed from JSR (package.json); the build downloads its raw TypeScript.
