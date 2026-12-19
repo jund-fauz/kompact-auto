@@ -491,10 +491,10 @@ export class SpreadsheetManipulation {
       combinedHeaders = stack === Horizontal
         ? ranges.flatMap((range, no) => {
           const startCol = editRange(range as string).column() || 1,
-            sliced = headers.slice(startCol, startCol + widths[no])
+            sliced = headers.cut(startCol, startCol + widths[no])
           return Array.from({length: widths[no]}, (_, i) => sliced[i] || '')
         })
-        : headers.slice(columns[0][0], columns.at(-1)[1])
+        : headers.cut(columns[0][0], columns.at(-1)[1])
     }
     if (values.length && (!assignKeyWith || assignKeyWith === Header))
       if (isAll)
@@ -1744,7 +1744,7 @@ export class SpreadsheetManipulation {
       ranges = ranges.map((/** @param {string} range */range: any) => {
         if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
           const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
-          range = namedRange ? toA1Notation(this.sheetId.getKeyByValue(namedRange.sheetId), namedRange) : '#SKIP#'
+          range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
         }
         return range
       })
@@ -1780,7 +1780,7 @@ export class SpreadsheetManipulation {
       headers: any,
       lastRows: any, lastColumns: any
     if (ranges.some((range: any) => isTypeOf('string', range[2], range.at(-1)?.endColumn, {logic: Or}) && initArray([range[2]?.length ?? 1, range.at(-1)?.endColumn?.length ?? 1]).max() > 1)) {
-      const cacheKey = `headers_${this.spreadsheetId}_${sheet}_mix_${this.headerRow.filter((key: any) => sheet.includes(key)).map((sheet: any, headerRow: any) => `${sheet}:${headerRow}`).join(',') || ranges[0].at(-1).headerRow || 1}`
+      const cacheKey = `headers_${this.spreadsheetId}_${sheet}_mix_${this.headerRow.filter((key: any) => sheet.includes(key)).mapToArray((sheet: any, headerRow: any) => `${sheet}:${headerRow}`).join(',') || ranges[0].at(-1).headerRow || 1}`
       if (!this.cache[cacheKey]) {
         const headerRows = sheet.mapToObject((sheet: any) => ({[sheet]: this.headerRow[sheet] ?? ranges.find((range: any) => range[0] === sheet).at(-1)?.headerRow ?? 1})),
           [startRow, endRow] = headerRows.values().minMax()
@@ -1793,7 +1793,7 @@ export class SpreadsheetManipulation {
             assignKeyWith: Sheet
           })
         if (startRow !== endRow)
-          this.cache[cacheKey] = this.cache[cacheKey].reEntries((sheet: any, datas: any) => [sheet, initArray(datas[headerRows[sheet] - startRow])])
+          this.cache[cacheKey] = this.cache[cacheKey].map((sheet: any, datas: any) => [sheet, initArray(datas[headerRows[sheet] - startRow])])
         if (this.withLog)
           log(this.cache[cacheKey])
       }
@@ -1898,7 +1898,7 @@ export class SpreadsheetManipulation {
     if (isString(sheetName))
       sheetId = this.sheetId[sheet]
     else
-      sheetName = this.sheetId.getKeyByValue(sheet)
+      sheetName = this.sheetId.keyOf(sheet)
     if (!isString(range))
       range = this.processRange(range, {sheet: sheetName})[0]
     return editRange(range).toGrid(sheetId as any)
