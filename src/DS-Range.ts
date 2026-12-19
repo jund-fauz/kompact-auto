@@ -1,86 +1,75 @@
-class DSRange {
-  /**
-   *  @param {string} a1N
-   *  @param {{withLog?: boolean}} options
-   */
-  constructor(a1N, options = {}) {
-    const { withLog = true } = options
+import { subtract, localize } from '@jund-fauz/j-kompact'
+import { getColumnLetter, getColumnNum } from './DS-Column.ts'
+import { Regex } from './Z Type.ts'
+
+export type GridRange = GoogleAppsScript.Sheets.Schema.GridRange
+
+export class DSRange {
+  a1N: string
+  withSheet: boolean
+  sheet: string
+  partialRange: string[]
+
+  constructor(a1N: string) {
     this.a1N = a1N
     this.withSheet = this.a1N.includes('!')
-    /** @type {string[]} */
+    let split
+    if (this.withSheet)
+      split = this.a1N.split('!')
+    this.sheet = split?.[0] ?? ''
     this.partialRange = (
-      this.withSheet
-        ? this.a1N.split('!')[1]
-        : this.a1N
+      split?.[1] ?? this.a1N
     ).split(':')
-    this.withLog = withLog
   }
 
-  /**
-   * @param {{withLastColumn?: boolean, zeroBased?: boolean, isLetter?: boolean}} options
-   * @return {string|string[]|number|number[]|null}
-   */
-  column(options = {}) {
+  column(options: { withLastColumn?: boolean, zeroBased?: boolean, isLetter?: boolean } = {}): any {
     const { withLastColumn = false, zeroBased = false, isLetter = false } = options
     const columns = this.partialRange.map(a1N => {
       const column = a1N.match(Regex.ColumnLetter.WithoutNumber)?.[0]
       if (column)
         if (!isLetter)
-          return getColumnNum(column) - zeroBased
+          return getColumnNum(column) - +zeroBased
       return column
     })
-    if (this.withLog)
-      Logger.log(`Function Name: getColumnFromA1N\nResult: ${toString(columns)}`)
     return withLastColumn
       ? columns
       : columns[0]
   }
 
-  /** @return {number} */
-  columnCount() {
+  columnCount(): number {
     const columns = this.column({ withLastColumn: true })
     if (!columns[0] || columns.length < 2 || !columns[1])
       return 1
     return subtract(columns.reverse()) + 1
   }
 
-  /**
-   * @param {{withLastRow?: boolean}} options
-   * @return {number|number[]|null}
-   */
-  row(options = {}) {
+  row(options: { withLastRow?: boolean } = {}): any {
     const { withLastRow = false } = options,
-      rows = this.partialRange.map(a1N => parseInt(a1N.match(Regex.RowNumber)?.[0]))
+      rows = this.partialRange.map(a1N => parseInt(a1N.match(Regex.RowNumber)?.[0] as string))
     return withLastRow
       ? rows
       : rows[0]
   }
 
-  /**
-   * @param {{needToFind?: boolean}} options
-   * @return {number}
-   */
-  rowCount(options = {}) {
+  rowCount(options: { needToFind?: boolean } = {}): number {
     const { needToFind = false } = options,
       rows = this.partialRange.map(a1N => a1N.match(Regex.RowNumber)?.[0])
     if (!rows?.[0] || rows.length < 2 || !rows?.[1])
       return needToFind ? Infinity : 1
-    return subtract(rows.reverse())
+    return subtract(rows.reverse() as string[]) + 1
   }
 
   /**
    * Mengonversi string Notasi A1 menjadi format GridRange yang kompatibel dengan API.
    * Beroperasi secara lokal di RAM tanpa pemanggilan jaringan.
-   * @param {number} sheetId
-   * @return {GridRange} Objek JSON GridRange.
+   * @return Objek JSON GridRange.
    */
-  toGrid(sheetId) {
+  toGrid(sheetId: number | null): GridRange {
     if (sheetId === null)
-      throw Error('Anda lupa mencantumkan sheet id')
+      throw Error(localize({ id: 'Anda lupa mencantumkan sheet id', en: 'You forgot to give the sheet id' }))
     const cols = this.column({ withLastColumn: true }),
       rows = this.row({ withLastRow: true }),
-      /** @type {GridRange} */
-      gridRange = { sheetId }
+      gridRange: GridRange = { sheetId }
     if (cols[0]) {
       gridRange.startColumnIndex = cols[0] - 1
       gridRange.endColumnIndex = cols[0]
@@ -95,32 +84,27 @@ class DSRange {
   }
 }
 
-/**
- * @param {string} a1N
- * @param {{withLog?: boolean}} options
- * @return {DSRange}
- */
-function editRange(a1N, options = {}) {
-  return new DSRange(a1N, options)
+export function editRange(a1N: string): DSRange {
+  return new DSRange(a1N)
 }
 
 /**
  * Mengonversi objek GridRange JSON API menjadi string Notasi A1.
  * Resolusi memori O(1) dan dilengkapi dengan sanitasi leksikal nama sheet.
- * @param {string} sheet - Nama sheet.
- * @param {GridRange} gridRange - Objek JSON GridRange dari Sheets API.
- * @return {string} Notasi A1 (Misal: "'MEI'!B2:D10").
+ * @param sheet - Nama sheet.
+ * @param gridRange - Objek JSON GridRange dari Sheets API.
+ * @return Notasi A1 (Misal: "'MEI'!B2:D10").
  */
-function toA1Notation(sheet, gridRange) {
+export function toA1Notation(sheet: string, gridRange: GridRange): string {
   // 3. Pemetaan Batas Koordinat (Manajemen Eksklusif API)
   Logger.log(gridRange)
   const hasStartCol = gridRange?.startColumnIndex !== undefined,
     hasEndCol = gridRange?.endColumnIndex !== undefined,
     hasStartRow = gridRange?.startRowIndex !== undefined,
     hasEndRow = gridRange?.endRowIndex !== undefined,
-    startCol = hasStartCol ? getColumnLetter(gridRange.startColumnIndex + 1) : '',
-    endCol = hasEndCol ? getColumnLetter(gridRange.endColumnIndex) : '',
-    startRow = hasStartRow ? gridRange.startRowIndex + 1 : '',
+    startCol = hasStartCol ? getColumnLetter(gridRange.startColumnIndex! + 1) : '',
+    endCol = hasEndCol ? getColumnLetter(gridRange.endColumnIndex!) : '',
+    startRow = hasStartRow ? gridRange.startRowIndex! + 1 : '',
     endRow = hasEndRow ? gridRange.endRowIndex : ''
 
   // 4. Konstruksi String Memori
