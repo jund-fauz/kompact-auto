@@ -10,7 +10,7 @@
     "build": "bun scripts/build-gas.ts"
   },
   "dependencies": {
-    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^1.0.0"
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.4.0"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",

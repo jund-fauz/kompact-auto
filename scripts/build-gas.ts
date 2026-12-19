@@ -68,7 +68,7 @@ async function downloadJKompact(version: string): Promise<string> {
     sha256 = (data: Uint8Array) => `sha256-${createHash('sha256').update(data).digest('hex')}`,
     files = Object.entries(manifest).filter(([path]) => /^\/(src|scripts)\//.test(path))
   if (!files.some(([path]) => path === '/scripts/build-gas.ts'))
-    throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 1.0.0 or later)`)
+    throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 0.4.0 or later)`)
   // JSR serves the imports of npm packages as `npm:name@range`, which Bun does not read: they go back to `name`.
   // The checksum of every written file is kept in .checksums.json, to know which files are already there.
   const unNpm = (code: string) => code.replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
