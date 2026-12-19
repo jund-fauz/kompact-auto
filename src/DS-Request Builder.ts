@@ -23,7 +23,7 @@ import {
 
 // Defined in Z Internal Email.js (private, not in git)
 declare function ct(who: any): any
-// Not defined anywhere: kept like master-library (only reached when spreadsheetId is empty)
+// Not defined anywhere: kept as it is (only reached when spreadsheetId is empty)
 declare const ss: any
 
 export type GridRange = GoogleAppsScript.Sheets.Schema.GridRange
@@ -1032,7 +1032,7 @@ export class SpreadsheetManipulation {
             })
         )
         break
-      // @ts-expect-error: falls through to default, like master-library
+      // @ts-expect-error: falls through to default
       case Filter:
         this.addRequests(
           sheet.map((sheet: any) => ({
