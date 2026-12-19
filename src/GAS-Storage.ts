@@ -1,4 +1,4 @@
-import { array, initArray, initObject, isArray, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap } from '@jund-fauz/j-kompact'
+import { array, initArray, initObject, isArray, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap, localize } from '@jund-fauz/j-kompact'
 
 /** Manipulasi Storage App Script */
 export class Storage {
@@ -37,7 +37,7 @@ export class Storage {
       process(keys, values)
     else if (values) {
       if (keys.length !== values.length)
-        throw Error('Panjang keys dan values tidak sama.')
+        throw Error(localize({ id: 'Panjang keys dan values tidak sama.', en: 'keys and values do not have the same length.' }))
       keys.forEach((key: string, no: number) => process(key, values[no]))
     } else
       keys.forEach(process)

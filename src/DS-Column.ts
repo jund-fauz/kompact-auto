@@ -1,3 +1,5 @@
+import { localize } from '@jund-fauz/j-kompact'
+
 /**
  * Mengonversi nomor indeks kolom menjadi representasi huruf.
  * @param columnNumber - Nomor kolom numerik (harus > 0).
@@ -7,7 +9,7 @@ export function getColumnLetter(columnNumber: number | string): string {
   if (typeof columnNumber === 'string')
     return columnNumber
   else if (typeof columnNumber !== 'number' || Math.floor(columnNumber) <= 0)
-    throw new Error("Parameter tidak valid: Input harus berupa bilangan bulat lebih besar dari 0.")
+    throw new Error(localize({ id: "Parameter tidak valid: Input harus berupa bilangan bulat lebih besar dari 0.", en: "Invalid parameter: the input must be an integer greater than 0." }))
 
   let letter = '', tempNumber = Math.floor(columnNumber)
 

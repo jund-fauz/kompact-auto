@@ -1,8 +1,8 @@
-import { retry } from '@jund-fauz/j-kompact'
+import { retry, localize } from '@jund-fauz/j-kompact'
 
 export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: string, asViewer: boolean = false) {
   if (!spreadsheetSourceId || !spreadsheetTargetId)
-    throw Error(`⚠️ copyRoles dibatalkan: sourceId="${spreadsheetSourceId}", targetId="${spreadsheetTargetId}"`)
+    throw Error(localize({ id: `⚠️ copyRoles dibatalkan: sourceId="${spreadsheetSourceId}", targetId="${spreadsheetTargetId}"`, en: `⚠️ copyRoles cancelled: sourceId="${spreadsheetSourceId}", targetId="${spreadsheetTargetId}"` }))
 
   const token = ScriptApp.getOAuthToken(), batchUrl = 'https://www.googleapis.com/batch/drive/v3',
     boundary = `batch_api_boundary_${new Date().getTime()}`
@@ -24,7 +24,7 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
     const existingRole = existingMap.get(key)
     // Skip if permission already exists on target
     if (existingRole) {
-      Logger.log(`⏭️ Skip (Akses sudah memadai): ${key} [${existingRole}]`)
+      Logger.log(localize({ id: `⏭️ Skip (Akses sudah memadai): ${key} [${existingRole}]`, en: `⏭️ Skip (access is already enough): ${key} [${existingRole}]` }))
       return
     }
     payload += `--${boundary}\r\nContent-Type: application/http\r\nContent-ID: item_${no}\r\n\r\nPOST https://www.googleapis.com/drive/v3/files/${spreadsheetTargetId}/permissions?supportsAllDrives=true&sendNotificationEmail=false HTTP/1.1\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({
@@ -48,7 +48,7 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
     })
 
     if (response.getResponseCode() === 200)
-      Logger.log(`Berhasil mensinkronkan email antar spreadsheet`)
+      Logger.log(localize({ id: `Berhasil mensinkronkan email antar spreadsheet`, en: `Synced the emails between the spreadsheets` }))
     else
       throw Error(`Response code: ${response.getResponseCode()}\nDetail: ${response.getContentText()}`)
   }

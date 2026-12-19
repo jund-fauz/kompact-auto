@@ -1,7 +1,7 @@
 import {
   between, containOneOf, formatDate, initArray, initDate, initObject, isAllArray, isArray, isDate, isEmpty, isObject,
   isString, isTypeOf, iterate, KArray, type KDate, KObject, lazyWrap, log, match, max, merge, Monthly, notSameWith,
-  Or, parse, repeat, retry, sameWith, shortMonths, sum, trim, unique, wrap
+  localize, Or, parse, repeat, retry, sameWith, shortMonths, sum, trim, unique, wrap
 } from '@jund-fauz/j-kompact'
 import { addToGlobalCache, getGlobalCache, resetCache } from './Cache.ts'
 import { toSheetsAPIColor } from './DS-Color.ts'
@@ -129,7 +129,7 @@ export class SpreadsheetManipulation {
     if (afterRun)
       this.afterRun = afterRun
     if (!this.spreadsheetId)
-      throw Error('Tidak ada spreadsheet yang sedang aktif saat ini.')
+      throw Error(localize({ id: 'Tidak ada spreadsheet yang sedang aktif saat ini.', en: 'There is no active spreadsheet right now.' }))
     this.selectSheet(sheet ?? 'INITIALIZATION', except)
   }
 
@@ -137,7 +137,7 @@ export class SpreadsheetManipulation {
    * Memilih sheet target berdasarkan nama/preset (Daily/Monthly/Active/All) dan meng-cache sheetId mapping.
    */
   selectSheet(sheet: SheetType, except: SheetType | null = null): SpreadsheetManipulation {
-    log('Menuju sheet', sheet)
+    log(localize({ id: 'Menuju sheet', en: 'Going to sheet' }), sheet)
     let cache: KObject<any> = getGlobalCache()[CacheType.SheetIds][this.spreadsheetId]
     if (!cache) {
       const sp: GoogleAppsScript.Sheets.Schema.Sheet[] = retry(() => this.get({fields: 'sheets.properties(sheetId,title)'}).sheets, {withReturnValue: true}),
@@ -189,7 +189,7 @@ export class SpreadsheetManipulation {
       log(cache.keys())
 
     if (cache.keys().length !== this.sheet.length && sheet !== 'INITIALIZATION')
-      log('Sheet', this.sheet.filter((sheet: any) => !cache.keysVersion.includes(sheet)).join(), 'tidak ada. SKIP.')
+      log('Sheet', this.sheet.filter((sheet: any) => !cache.keysVersion.includes(sheet)).join(), localize({ id: 'tidak ada. SKIP.', en: 'does not exist. SKIP.' }))
 
     return this
   }
@@ -245,7 +245,7 @@ export class SpreadsheetManipulation {
   get(optionParams: {ranges?: RawRange, sheet?: SheetType|null, fields?: string|BaseTypedPayload<any>} = {}): GoogleAppsScript.Sheets.Schema.Spreadsheet | any {
     const {ranges = null, sheet = this.sheet, ...options}: any = optionParams
     if (!options.fields && !ranges)
-      log('⚠️WARNING! Ini akan me-load semua data spreadsheet!')
+      log(localize({ id: '⚠️WARNING! Ini akan me-load semua data spreadsheet!', en: '⚠️WARNING! This will load all the data of the spreadsheet!' }))
     else if (options.fields instanceof BaseTypedPayload)
       options.fields = buildPayload(options.fields)
     switch (true) {
@@ -341,7 +341,7 @@ export class SpreadsheetManipulation {
       result: any = {}
     const process = (column: any, isLastHeader: any) => {
       const colNum = isLastHeader ? headers.lastIndexOf(column) : headers.findIndexInOrder(column, headerOrder)
-      if (!colNum || colNum < 1) throw Error(`Kolom dengan judul ${column} tidak ada pada sheet ${sheet}. Spreadsheet: ${this.spreadsheetId}`)
+      if (!colNum || colNum < 1) throw Error(localize({ id: `Kolom dengan judul ${column} tidak ada pada sheet ${sheet}. Spreadsheet: ${this.spreadsheetId}`, en: `There is no column titled ${column} in the sheet ${sheet}. Spreadsheet: ${this.spreadsheetId}` }))
       const col = isLetter ? getColumnLetter(colNum) : colNum
       if (withHeader) {
         column = column.toLowerCase()
@@ -743,7 +743,7 @@ export class SpreadsheetManipulation {
         result = textFinder.findNext()?.getRow() as number
       }
       if (this.withLog)
-        log(`Hasil pencarian ke-${i + 1}:`, result)
+        log(localize({ id: `Hasil pencarian ke-${i + 1}:`, en: `Search result #${i + 1}:` }), result)
       i++
     }
     return result ?? defaultValue
@@ -837,7 +837,7 @@ export class SpreadsheetManipulation {
    */
   setColor(range: RawRange, color: string|any, type: typeof Text|typeof Background, options: {sheet?: SheetType} = {}): SpreadsheetManipulation {
     if (notSameWith(type, Text, Background)) {
-      log('Tipe:', type, 'tidak valid. SKIP.')
+      log(localize({ id: 'Tipe:', en: 'Type:' }), type, localize({ id: 'tidak valid. SKIP.', en: 'is not valid. SKIP.' }))
       return this
     }
     const {sheet = this.sheet} = options
@@ -952,7 +952,7 @@ export class SpreadsheetManipulation {
     } = options
     if (!find) return this
     if (regex && matchEntire)
-      log('Pemberitahuan: Variabel matchEntire Anda tidak akan digunakan karena Anda sudah memakai regex')
+      log(localize({ id: 'Pemberitahuan: Variabel matchEntire Anda tidak akan digunakan karena Anda sudah memakai regex', en: 'Notice: your matchEntire option will not be used because you already use a regex' }))
     const request: any = {
       find: find.toString(),
       replacement: replace.toString()
@@ -992,7 +992,7 @@ export class SpreadsheetManipulation {
       sheet = this.sheet
 
     if (include && except)
-      log('WARNING! Sintaks redundan. Pilih antara \'include\' ataupun \'except\'')
+      log(localize({ id: 'WARNING! Sintaks redundan. Pilih antara \'include\' ataupun \'except\'', en: 'WARNING! Redundant syntax. Choose either \'include\' or \'except\'' }))
     if (include) {
       include = lazyWrap(include)
       sheet.change((sheet: any) => include.includes(sheet))
@@ -1023,7 +1023,7 @@ export class SpreadsheetManipulation {
             .flatMap((sheet: any) => sheet.protectedRanges || [])
             .filter((prot: any) => prot?.protectedRangeId && (key ? prot.description === key : true))
             .map((protection: any) => {
-              log('Menghapus proteksi', protection.protectedRangeId)
+              log(localize({ id: 'Menghapus proteksi', en: 'Deleting the protection' }), protection.protectedRangeId)
               if (protection.description)
                 delete protection.description
               return {
@@ -1043,7 +1043,7 @@ export class SpreadsheetManipulation {
         )
       default:
         if (notSameWith(type, Row, Column) || !number) {
-          log('Nomor baris belum didefinisikan atau tipe tidak valid. Skip')
+          log(localize({ id: 'Nomor baris belum didefinisikan atau tipe tidak valid. Skip', en: 'The row number is not defined or the type is not valid. Skip' }))
           return this
         }
         if (typeof number === 'number')
@@ -1122,7 +1122,7 @@ export class SpreadsheetManipulation {
     if (!this.sheet)
       return this
     if (notSameWith(type, Sheet, Row, Column)) {
-      log('Tipe', type, 'tidak valid. Proses hide diskip.')
+      log(localize({ id: 'Tipe', en: 'Type' }), type, localize({ id: 'tidak valid. Proses hide diskip.', en: 'is not valid. Hiding is skipped.' }))
       return this
     }
     except = lazyWrap(except)
@@ -1164,11 +1164,11 @@ export class SpreadsheetManipulation {
    */
   insertAfter(columnOrRow: number|string, type: typeof Column|typeof Row, options: {count?: number, inherit?: boolean} = {}): SpreadsheetManipulation {
     if (notSameWith(type, Column, Row))
-      throw Error(`Tipe ${type} tidak valid`)
+      throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (isString(columnOrRow))
       if (type === Column)
         columnOrRow = getColumnNum(columnOrRow)
-      else throw Error(`Baris ${columnOrRow} tidak valid`)
+      else throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
 
     const {count = 1, inherit = true} = options,
       add = (sheet: any) => ({
@@ -1190,15 +1190,15 @@ export class SpreadsheetManipulation {
 
   move(columnOrRow: number|string, type: typeof Column|typeof Row, to: number|string, options: {sheet?: SheetType, count?: number} = {}) {
     if (notSameWith(type, Column, Row))
-      throw Error(`Tipe ${type} tidak valid`)
+      throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (isString(columnOrRow))
       if (type === Column)
         columnOrRow = getColumnNum(columnOrRow) - 1
-      else throw Error(`Baris ${columnOrRow} tidak valid`)
+      else throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
     if (isString(to))
       if (type === Column)
         to = getColumnNum(to) - 1
-      else throw Error(`Baris ${to} tidak valid`)
+      else throw Error(localize({ id: `Baris ${to} tidak valid`, en: `The row ${to} is not valid` }))
 
     const {sheet = this.sheet, count = 1} = options
 
@@ -1221,9 +1221,9 @@ export class SpreadsheetManipulation {
    */
   insertCell(range: RawRange, type: typeof Column|typeof Row): SpreadsheetManipulation {
     if (!type)
-      throw Error('Tipe belum didefinisikan')
+      throw Error(localize({ id: 'Tipe belum didefinisikan', en: 'The type is not defined' }))
     else if (notSameWith(type, Column, Row))
-      throw Error(`Tipe ${type} tidak valid.`)
+      throw Error(localize({ id: `Tipe ${type} tidak valid.`, en: `The type ${type} is not valid.` }))
     range = this.processRange(range)
 
     const requests = range.map(range => ({
@@ -1356,7 +1356,7 @@ export class SpreadsheetManipulation {
       if (unprotectedRange)
         toInput.unprotectedRanges = unprotectedRange[range]
       addConfig.push(toInput)
-      log('Mengunci range / sheet', range)
+      log(localize({ id: 'Mengunci range / sheet', en: 'Locking the range / sheet' }), range)
     }
 
     (range ?? this.sheet).forEach(protect)
@@ -1457,7 +1457,7 @@ export class SpreadsheetManipulation {
       isRangesAnArray = this.isRangesAnArray(ranges),
       {isRaw = false, ...rest} = options
     if (isRangesAnArray && isTypeOf('string', ...ranges) && isValues2d && ranges.length !== values.length)
-      throw Error('Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.')
+      throw Error(localize({ id: 'Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.', en: 'The number of values and ranges given as parameters is not the same.' }))
     ranges = this.processRange(ranges, rest)
     this.addValueRequests(
       ranges.map((range: any, no: number): any => {
@@ -1534,7 +1534,7 @@ export class SpreadsheetManipulation {
     this.deleteInvalidRequest()
     const total = this.requests.length + this.valueRequests.length + this.emptyValueRequests.length
     while (this.emptyValueRequests.length) {
-      log('Mengeksekusi', Math.min(this.batch, this.emptyValueRequests.length), 'values clear')
+      log(localize({ id: 'Mengeksekusi', en: 'Executing' }), Math.min(this.batch, this.emptyValueRequests.length), 'values clear')
       spreadsheet.Values.batchClear({ranges: this.emptyValueRequests.splice(0, this.batch)}, this.spreadsheetId)
     }
     if (this.updateValueFirst) {
@@ -1545,9 +1545,9 @@ export class SpreadsheetManipulation {
       this.processEdit()
     }
     if (total)
-      log('Berhasil mengeksekusi', total, 'request pada spreadsheet', this.spreadsheet)
+      log(localize({ id: 'Berhasil mengeksekusi', en: 'Executed' }), total, localize({ id: 'request pada spreadsheet', en: 'request(s) on the spreadsheet' }), this.spreadsheet)
     else
-      log('Request kosong, tidak ada yang perlu dieksekusi')
+      log(localize({ id: 'Request kosong, tidak ada yang perlu dieksekusi', en: 'No request, nothing to execute' }))
     const customRequestKeys = Object.keys(this.customRequests)
     if (customRequestKeys.length) {
       customRequestKeys.forEach(key => {
@@ -1587,7 +1587,7 @@ export class SpreadsheetManipulation {
                 })
 
             if (sources.size === 0) {
-              log('Tidak ditemukan IMPORTRANGE dalam file ini.')
+              log(localize({ id: 'Tidak ditemukan IMPORTRANGE dalam file ini.', en: 'No IMPORTRANGE found in this file.' }))
               return
             }
 
@@ -1613,7 +1613,7 @@ export class SpreadsheetManipulation {
                 log('❌ donorDocId:', sourceIds[no], '\n  Response Code:', code, '\n  Detail: ', res.getContentText())
               }
             })
-            log(`grantAllImportrange selesai — Berhasil: ${success}, Gagal: ${fail}, Total: ${responses.length}`)
+            log(localize({ id: `grantAllImportrange selesai — Berhasil: ${success}, Gagal: ${fail}, Total: ${responses.length}`, en: `grantAllImportrange done — Succeeded: ${success}, Failed: ${fail}, Total: ${responses.length}` }))
             delete this.customRequests.grant
             break
         }
@@ -1630,7 +1630,7 @@ export class SpreadsheetManipulation {
     if (this.withLog)
       log(this.valueRequests)
     while (this.valueRequests.length) {
-      log('Mengeksekusi', Math.min(this.batch, this.requests.length), 'values update')
+      log(localize({ id: 'Mengeksekusi', en: 'Executing' }), Math.min(this.batch, this.requests.length), 'values update')
       spreadsheet.Values.batchUpdate({
         data: this.valueRequests.splice(0, this.batch),
         valueInputOption: this.vio
@@ -1646,9 +1646,9 @@ export class SpreadsheetManipulation {
     if (this.withLog)
       log(this.requests)
     while (this.requests.length) {
-      log('Mengeksekusi', Math.min(this.batch, this.requests.length), 'request')
+      log(localize({ id: 'Mengeksekusi', en: 'Executing' }), Math.min(this.batch, this.requests.length), 'request')
       const toExecuteRequests = this.requests.splice(0, this.batch)
-      log('Kurang', this.requests.length, 'request lagi.')
+      log(localize({ id: 'Kurang', en: 'Remaining:' }), this.requests.length, localize({ id: 'request lagi.', en: 'more request(s).' }))
       this.responses.push(...(this.batchUpdate({requests: toExecuteRequests})?.replies || []))
       if (this.afterRun)
         this.afterRun(this.requests.length, ...params)
@@ -1829,7 +1829,7 @@ export class SpreadsheetManipulation {
           } = isObject(options) ? options : {},
           startColumn = range[2]
         if (isAllArray(startColumn, endColumn) && startColumn?.length < endColumn?.length)
-          throw Error(`Tidak valid. Jumlah endColumns lebih banyak dari startColumns.`)
+          throw Error(localize({ id: `Tidak valid. Jumlah endColumns lebih banyak dari startColumns.`, en: `Not valid. There are more endColumns than startColumns.` }))
         startColumn = lazyWrap(startColumn)
         endColumn = lazyWrap(endColumn)
         /**
@@ -1846,7 +1846,7 @@ export class SpreadsheetManipulation {
             : column || lastColumns[range[0]]
           if (!startColumnNum) {
             log('DEBUG: sheet:', range[0], 'column=', column, 'headers=', headers?.[range[0]], 'startColumnNum=', startColumnNum)
-            log('Sheet', range[0], 'tidak memiliki kolom', column, '. Range dilewati')
+            log('Sheet', range[0], localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
             return `${range[0]}!#SKIP#`
           }
           let startColumn = getColumnLetter(startColumnNum),
@@ -1861,7 +1861,7 @@ export class SpreadsheetManipulation {
               : headers?.[range[0]]?.findIndexInOrder(endColumnLocal, headerOrder)) + 1
               : endColumnLocal || lastColumns[range[0]]
             if (!endColumnNum) {
-              log('Sheet', range[0], 'tidak memiliki kolom', endColumnLocal, '. Range dilewati')
+              log('Sheet', range[0], localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
               return `${range[0]}!#SKIP#`
             }
             endColumnLocal = getColumnLetter(endColumnNum)
@@ -1924,7 +1924,7 @@ export class SpreadsheetManipulation {
         withReturnValue: true
       })
     else
-      throw Error('Tidak ada request yang dikirim. Objek \'requests\' kosong')
+      throw Error(localize({ id: 'Tidak ada request yang dikirim. Objek \'requests\' kosong', en: 'No request was sent. The \'requests\' object is empty' }))
   }
 }
 
