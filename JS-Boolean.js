@@ -19,8 +19,8 @@ function reverseBoolean(value) {
 
 /**
  * @param {boolean} condition
- * @param {any} value
- * @return {any|string}
+ * @param {*} value
+ * @return {*|string}
  */
 function ifTrue(condition, value) {
   return condition ? value : ''

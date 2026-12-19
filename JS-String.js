@@ -21,7 +21,7 @@ class MLString extends String {
   }
 
   /**
-   * @param {Capitalize|LowerCase|UpperCase|string} mode
+   * @param {Capitalize|LowerCase|UpperCase} mode
    * @return {MLString}
    */
   normalizeFromCamelCase(mode = Capitalize) {
@@ -45,7 +45,7 @@ class MLString extends String {
 
   /**
    * Mengecek apakah suatu teks ada di dalam teks lain
-   * @param {string[]|{logic?: And|Or|string}} searchValues
+   * @param {string[]|{logic?: And|Or}} searchValues
    * @return {boolean}
    */
   includes(...searchValues) {
@@ -58,7 +58,7 @@ class MLString extends String {
   }
 
   /**
-   * @param {string|{logic?: And|Or|string, caseInsensitive?: boolean}} searchValues
+   * @param {string|{logic?: And|Or, caseInsensitive?: boolean}} searchValues
    * @return {boolean}
    */
   endWith(...searchValues) {
@@ -76,6 +76,18 @@ class MLString extends String {
    */
   formatNumber(digitCount = 2) {
     return this.padStart(digitCount, '0')
+  }
+
+  /**
+   * @param format
+   * @return {string}
+   */
+  formatDate(format) {
+    return Utilities.formatDate(new Date(this), 'Asia/Jakarta', format)
+  }
+
+  searchFile() {
+    return getFileIdByName(this.toString())
   }
 }
 
@@ -97,7 +109,7 @@ function formatNumber(number, digitCount = 2) {
 }
 
 /**
- * @param {Object|Object[]} param
+ * @param {*|*[]} param
  */
 function toString(param) {
   return JSON.stringify(param)
@@ -105,4 +117,12 @@ function toString(param) {
 
 function isString(value) {
   return typeof value === 'string' || value instanceof String
+}
+
+/**
+ * Membuat kalimat dari potongan kata-kata
+ * @param {string|array<string>|MLArray<string>} words
+ */
+function sentence(...words) {
+  return initArray(words, {flatting: true}).join(' ')
 }

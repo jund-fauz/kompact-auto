@@ -45,7 +45,7 @@
 
   2. Fungsi yang Memanggil Fungsi Lain
      -> Fungsi yang di dalamnya terdapat pemanggilan ke fungsi lain di library ini.
-     - add (memanggil: getColumnNum, isString, lazyWrap, notSameWith)
+     - #add (memanggil: getColumnNum, isString, lazyWrap, notSameWith)
      - addToGlobalCache (memanggil: getGlobalCache)
      - alert (memanggil: initString, ui)
      - batchUpdate (memanggil: retry)
@@ -73,7 +73,7 @@
      - max (memanggil: flat)
      - notSameWith (memanggil: compare, flat)
      - parse (memanggil: isAllArray)
-     - process (memanggil: add, editRange, flat, getColumnLetter, getOptions, initArray, initObject, initString, isAllArray, isEmpty, isObject, isSame, isString, isTypeOf, iterate, lazyWrap, max, repeat, sum, toString, trim, unique, wrap)
+     - process (memanggil: #add, editRange, flat, getColumnLetter, getOptions, initArray, initObject, initString, isAllArray, isEmpty, isObject, isSame, isString, isTypeOf, iterate, lazyWrap, max, repeat, sum, toString, trim, unique, wrap)
      - protect (memanggil: between, lazyWrap)
      - rowProcess (memanggil: containOneOf, filterCriteria, flat, initObject, sameWith)
      - sameWith (memanggil: getOptions, isObject)
@@ -90,7 +90,7 @@
 
   3. Fungsi yang Dipanggil Fungsi Lain
      -> Fungsi yang digunakan/dipanggil oleh fungsi lain di library ini.
-     - add (dipanggil oleh: process)
+     - #add (dipanggil oleh: process)
      - addToGlobalCache (dipanggil oleh: getFileIdByName, getFolderIdFromPath)
      - batchUpdate (dipanggil oleh: createRequest, formattingFunc)
      - between (dipanggil oleh: formattingFunc, isDate, isYear, protect)
@@ -99,7 +99,7 @@
      - filterCriteria (dipanggil oleh: rowProcess)
      - flat (dipanggil oleh: isSame, lowerThan, max, notSameWith, process, rowProcess, subtract, sum)
      - getColumnLetter (dipanggil oleh: getEventDetail, process, toA1Notation)
-     - getColumnNum (dipanggil oleh: add, formattingFunc)
+     - getColumnNum (dipanggil oleh: #add, formattingFunc)
      - getEventDetail (dipanggil oleh: getRemoteEventDetail)
      - getFolderIdFromPath (dipanggil oleh: getFileIdByName, getFileIdsIn)
      - getGlobalCache (dipanggil oleh: addToGlobalCache, formattingFunc, getFileIdByName, getFolderIdFromPath)
@@ -110,13 +110,13 @@
      - isIterable (dipanggil oleh: lazyWrap)
      - isObject (dipanggil oleh: compare, filterCriteria, getOptions, initDate, process, sameWith, show, templating, trim)
      - isSame (dipanggil oleh: process)
-     - isString (dipanggil oleh: add, filterCriteria, formattingFunc, isTypeOf, process, trim)
+     - isString (dipanggil oleh: #add, filterCriteria, formattingFunc, isTypeOf, process, trim)
      - isTypeOf (dipanggil oleh: containOneOf, process, sum)
      - iterate (dipanggil oleh: formattingFunc, process, wrap)
-     - lazyWrap (dipanggil oleh: add, between, formattingFunc, process, protect)
+     - lazyWrap (dipanggil oleh: #add, between, formattingFunc, process, protect)
      - max (dipanggil oleh: process)
      - me (dipanggil oleh: filterCriteria)
-     - notSameWith (dipanggil oleh: add, formattingFunc, getFileIdByName)
+     - notSameWith (dipanggil oleh: #add, formattingFunc, getFileIdByName)
      - parse (dipanggil oleh: filterCriteria, getGlobalCache)
      - protect (dipanggil oleh: filterCriteria)
      - repeat (dipanggil oleh: between, formattingFunc, process)
@@ -132,7 +132,7 @@
 
   4. Penjelasan Fungsi
      -> Rangkuman penjelasan kegunaan dari setiap fungsi global di library ini.
-     - add: (TBD)
+     - #add: (TBD)
      - addToGlobalCache: Menambahkan data state ke cache memory lokal maupun CacheService GAS.
      - alert: Modal Pop-up box confirmation dialog UI statis natif SpreadsheetApp environment dengan button response.
      - batchUpdate: Central interface eksekutor payload request array method 'Sheets.Spreadsheets.batchUpdate'.
@@ -297,11 +297,11 @@
        > toGridRange: Mengonversi sheet name + range menjadi objek GridRange menggunakan editRange().toGrid().
        > setHeaderRow: Menyimpan nomor header row untuk sheet pertama yang terseleksi ke cache.
 
-     - Storage: Wrapper class GAS PropertiesService.Properties dengan auto JSON serialize deserialize untuk get set add remove operasi penyimpanan.
+     - Storage: Wrapper class GAS PropertiesService.Properties dengan auto JSON serialize deserialize untuk get set #add remove operasi penyimpanan.
        > initStorage: Factory function untuk menginisialisasi dan mengambil instans dari class Storage (GAS PropertiesService).
        > get: Membaca satu atau banyak key dari storage, auto JSON.parse dan return sebagai MLObject.
        > set: Menyimpan satu atau banyak key-value ke storage dengan auto JSON.stringify, mendukung input object/array.
-       > add: Menambahkan value ke data existing — push ke array, spread ke object, atau wrap baru jika belum ada.
+       > #add: Menambahkan value ke data existing — push ke array, spread ke object, atau wrap baru jika belum ada.
        > remove: Menghapus satu atau banyak key dari storage via deleteProperty.
 
      - MLDate: (TBD)

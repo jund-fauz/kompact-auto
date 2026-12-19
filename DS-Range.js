@@ -1,19 +1,18 @@
 class DSRange {
   /**
    *  @param {string} a1N
-   *  @param {{withLog?: boolean}} options
    */
-  constructor(a1N, options = {}) {
-    const { withLog = true } = options
+  constructor(a1N) {
     this.a1N = a1N
     this.withSheet = this.a1N.includes('!')
+    let split
+    if (this.withSheet)
+      split = this.a1N.split('!')
+    this.sheet = split?.[0] ?? ''
     /** @type {string[]} */
     this.partialRange = (
-      this.withSheet
-        ? this.a1N.split('!')[1]
-        : this.a1N
+      split?.[1] ?? this.a1N
     ).split(':')
-    this.withLog = withLog
   }
 
   /**
@@ -29,8 +28,6 @@ class DSRange {
           return getColumnNum(column) - zeroBased
       return column
     })
-    if (this.withLog)
-      Logger.log(`Function Name: getColumnFromA1N\nResult: ${toString(columns)}`)
     return withLastColumn
       ? columns
       : columns[0]
@@ -65,7 +62,7 @@ class DSRange {
       rows = this.partialRange.map(a1N => a1N.match(Regex.RowNumber)?.[0])
     if (!rows?.[0] || rows.length < 2 || !rows?.[1])
       return needToFind ? Infinity : 1
-    return subtract(rows.reverse())
+    return subtract(rows.reverse()) + 1
   }
 
   /**
@@ -97,11 +94,10 @@ class DSRange {
 
 /**
  * @param {string} a1N
- * @param {{withLog?: boolean}} options
  * @return {DSRange}
  */
-function editRange(a1N, options = {}) {
-  return new DSRange(a1N, options)
+function editRange(a1N) {
+  return new DSRange(a1N)
 }
 
 /**

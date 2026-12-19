@@ -2,8 +2,8 @@
  * @typedef {Object} Event
  * @property {SpreadsheetApp.Range} range
  * @property {SpreadsheetApp.Spreadsheet} source
- * @property {any} value
- * @property {any} oldValue
+ * @property {*} value
+ * @property {*} oldValue
  * @property {User} user
  */
 
@@ -17,7 +17,7 @@ function getEventDetail(e, options = {}) {
     range = e.range,
     sheet = range.getSheet().getName(),
     column = range.getColumn()
-  Logger.log(`Range: ${sheet}!${range.getA1Notation()}\nValue: ${e.value}\nEdited by: ${e.user.getEmail()}`)
+  log('Range:', sheet + '!' + range.getA1Notation(), '\nValue:', e.value, '\nEdited by:', e.user.getEmail())
   return {
     sheet,
     range: `${sheet}!${range.getA1Notation()}`,

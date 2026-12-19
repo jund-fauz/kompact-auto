@@ -16,12 +16,12 @@ function getFolderIdFromPath(path, options = {}) {
   const cache = getGlobalCache(), { isSharedAccount = false, withLog = true } = options
   if (!cache.folderIds[path]) {
     if (withLog)
-      Logger.log(`Function: getFolderIdFromPath\nisSharedAccount: ${isSharedAccount}`)
+      log('Function: getFolderIdFromPath\nisSharedAccount:', isSharedAccount)
     const parts = path.split('/').filter(part => part.length),
       execute = (folder) => {
         const q = `name = '${folder.replace(/'/g, "\\'")}' and mimeType = '${Folder}' and trashed = false${!isSharedAccount || parentId !== 'root' ? ` and '${parentId}' in parents` : ''}`
         if (withLog)
-          Logger.log(`Query: ${q}`)
+          log('Query:', q)
         parentId = retry(() => Drive.Files.list({ q, ...customConfig, ...config }).files[0].id, { withReturnValue: true, waitingInSec: 3 })
       }
     let parentId = 'root'
@@ -32,7 +32,7 @@ function getFolderIdFromPath(path, options = {}) {
     else
       addToGlobalCache(CacheType.FolderIds, path, parentId)
     if (withLog)
-      Logger.log(`Result: ${cache.folderIds[path]}`)
+      log('Result:', cache.folderIds[path])
   }
   return cache.folderIds[path]
 }
@@ -44,7 +44,6 @@ function getFolderIdFromPath(path, options = {}) {
  * @return {string|null}
  */
 function getFileIdByName(name, type = Spreadsheet, options = {}) {
-  if (notSameWith(type, Spreadsheet, Folder)) throw Error('Tipe tidak valid.')
   const cache = getGlobalCache(), { folderPath = '', folderId = '', isSharedAccount = false, withLog = true, notRequiredToFound = false } = options, cacheKey = folderPath + name
   if (!cache.fileIds[cacheKey]) {
     let parentId = null
@@ -57,10 +56,10 @@ function getFileIdByName(name, type = Spreadsheet, options = {}) {
       if (parentId)
         q += ` and '${parentId}' in parents`
       if (withLog)
-        Logger.log(`Function: getFileIdByName\nQuery: ${q}`)
+        log('Function: getFileIdByName\nQuery:', q)
       const result = retry(() => Drive.Files.list({ q, ...customConfig, ...config })?.files[0]?.id, { withReturnValue: true })
       if (withLog)
-        Logger.log(`Result: ${result}`)
+        log('Result:', result)
       if (result != null)
         addToGlobalCache(CacheType.FileIds, cacheKey, result)
       else
@@ -91,11 +90,11 @@ function getFileIdsIn(path, options = {}) {
     let q = `'${parentFolderId}' in parents and trashed = false`
     if (ownedBy)
       q += ` and '${ownedBy}' in owners`
-    const files = retry(() => Drive.Files.list({ q, ...config, fields: `files(id${withName ? ',name' : ''})` }).files, { withReturnValue: true })
+    const files = retry(() => initArray(Drive.Files.list({ q, ...config, fields: `files(id${withName ? ',name' : ''})` }).files), { withReturnValue: true })
     if (!withName)
       results = initArray(files.map(file => file.id))
     else
-      results.set(files.map(file => ({ [file.name]: file.id })))
+      results.set(files.mapToObject(file => ({ [file.name]: file.id })))
   } catch (e) {
     templateLogError(e, 'getFilesIn')
   }

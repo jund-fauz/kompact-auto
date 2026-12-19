@@ -6,32 +6,65 @@ class MLDate extends Date {
       super(...values)
     else
       super()
-    this.date = super.getDate()
-    this.month = this.getMonth()
-    this.shortMonth = initString(shortMonths.get(this.month))
-    this.longMonth = initString(longMonths.get(this.month))
-    this.year = super.getFullYear()
   }
 
-  getMonth() {
+  get date() {
+    return super.getDate()
+  }
+
+  /**
+   * @deprecated - Use date getter instead
+   * @return {number}
+   */
+  getDate() {
+    return super.getDate()
+  }
+
+  get lastDate() {
+    return new Date(this.year, this.month, 0).getDate()
+  }
+
+  get month() {
     return super.getMonth() + 1
   }
 
   /**
-   * @param month
-   * @param {number|null} date
-   * @return {MLDate}
+   * @deprecated - Use month getter instead
+   * @return {number}
    */
-  setMonth(month, date = null) {
-    month--
-    if (date)
-      super.setMonth(month, date)
+  getMonth() {
+    return super.getMonth()
+  }
+
+  get shortMonth() {
+    return initString(shortMonths.get(this.month))
+  }
+
+  get longMonth() {
+    return initString(longMonths.get(this.month))
+  }
+
+  get year() {
+    return super.getFullYear()
+  }
+
+  set date(date) {
+    super.setDate(date)
+  }
+
+  set month(month) {
+    let param
+    if (typeof month === 'string')
+      param = month.length === 3
+        ? shortMonths.position(month)
+        : longMonths.position(month)
     else
-      super.setMonth(month)
-    this.month = this.getMonth()
-    this.shortMonth = initString(shortMonths.get(this.month))
-    this.longMonth = initString(longMonths.get(this.month))
-    return this
+      param = month
+    super.setMonth(param - 1)
+  }
+
+  set year(year) {
+    super.setFullYear(year)
   }
 
   /**
@@ -39,21 +72,68 @@ class MLDate extends Date {
    * @return {MLDate}
    */
   setDate(date) {
-    super.setDate(date)
-    this.date = super.getDate()
+    this.date = date
     return this
   }
 
-  lastMonth() {
-    return new MLDate(this.getTime()).setDate(1).setMonth(this.getMonth() - 1)
+  /**
+   * @param month
+   * @return {MLDate}
+   */
+  setMonth(month) {
+    this.month = month
+    return this
   }
 
+  /**
+   * @return {MLDate}
+   */
+  lastMonth() {
+    return new MLDate(this.getTime()).setDate(1).setMonth(this.month - 1)
+  }
+
+  /**
+   * @return {MLDate}
+   */
   nextMonth() {
-    return new MLDate(this.getTime()).setDate(1).setMonth(this.getMonth() + 1)
+    return new MLDate(this.getTime()).setDate(1).setMonth(this.month + 1)
   }
 
   format(format) {
     return Utilities.formatDate(this, 'Asia/Jakarta', format)
+  }
+
+  /**
+   * Menghitung selisih bulan dengan tanggal lainnya
+   * @param {MLDate|Date} another
+   * @return {number}
+   */
+  diffMonthWith(another) {
+    if (!(another instanceof MLDate))
+      another = initDate(another)
+    log(another.month, this.month)
+    let diff = ((another.year - this.year) * 12) + another.month - this.month
+    if (another.date < this.date) diff--
+    return diff
+  }
+
+  /**
+   * @param {MLDate} until
+   * @param {string} type
+   * @return {MLArray<MLDate>}
+   */
+  createDatesUntil(until, type = Monthly) {
+    const array = initArray()
+    let from = this.setDate(1)
+    switch (type) {
+      case Monthly:
+        while (from.year < until.year || (from.year === until.year && from.month <= until.month)) {
+          array.push(from)
+          from = from.nextMonth()
+        }
+        break
+    }
+    return array
   }
 }
 
@@ -63,11 +143,28 @@ class MLDate extends Date {
  */
 function initDate(...value) {
   switch (true) {
-    case isObject(value[0]):
-      const today = new MLDate(),
+    case isObject(value[0]) && !(value[0] instanceof Date):
+      let today = new MLDate(),
         { date = today.date, month = today.month, year = today.year } = value[0]
-      return new MLDate(year, (typeof month === 'string' ? longMonths.get(month) : month) - 1, date)
+      if (typeof month === 'string') {
+        month = month.toUpperCase()
+        if (month.length === 3)
+          month = shortMonths.position(month)
+        else
+          month = longMonths.position(month)
+      }
+      return new MLDate(year, month - 1, date)
+    case typeof value[1] === 'string':
+      if (isNaN(Number(value[1]))) {
+        value[1] = value[1].toUpperCase()
+        if (value[1].length === 3)
+          value[1] = shortMonths.position(value[1])
+        else
+          value[1] = longMonths.position(value[1])
+      }
     case !!value.length:
+      if (!isNaN(Number(value[1])))
+        value[1]--
       return new MLDate(...value)
     default:
       return new MLDate()
@@ -111,7 +208,7 @@ function isDate(value) {
 
 /**
  * Cek apakah nilai yang diberikan merupakan tahun yang valid (1999 - 2099)
- * @param {any} value
+ * @param {*} value
  * @return {boolean}
  */
 function isYear(value) {

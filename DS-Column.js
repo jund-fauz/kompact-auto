@@ -32,3 +32,11 @@ function getColumnNum(columnLetter) {
   }
   return index
 }
+
+/**
+ * @param {string} columnLetter
+ * @return {number}
+ */
+function getColumnIndex(columnLetter) {
+  return getColumnNum(columnLetter) - 1
+}

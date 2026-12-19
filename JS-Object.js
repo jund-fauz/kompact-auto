@@ -21,7 +21,7 @@ class MLObject {
    * @param {Object<string, T>} object
    */
   constructor(object) {
-    this.add(object)
+    this._init(object)
   }
 
   /**
@@ -33,16 +33,8 @@ class MLObject {
   }
 
   /**
-   * @return {MLArray<[string, T]>}
-   */
-  entries() {
-    if (!this.entriesVersion)
-      this.entriesVersion = initArray(Object.entries(this.object))
-    return this.entriesVersion
-  }
-
-  /**
-   * @param {(key: string, value: T) => [string, T]|boolean} callbackFunc
+   * Membentuk ulang MLObject berdasarkan return di parameter 'callbackFunc'
+   * @param {(key: string, value: T) => [string, T]|boolean} callbackFunc - Parameter logika untuk kembalian MLObject yang baru. Bisa dibentuk objek baru dengan format: [key, value] atau mengembalikan boolean untuk logika filter.
    * @return {MLObject<string,T>}
    */
   reEntries(callbackFunc) {
@@ -50,32 +42,34 @@ class MLObject {
   }
 
   /**
-   * @param {(key: string, value: T) => [string, T][]|any} func
+   * Mengambil setiap key & value dan di-pass ke parameter 'callbackFunc' untuk diolah sesuai kebutuhan.
+   * @param {(key: string, value: T) => [string, T][]|*} callbackFunc - Logika pengolahan utama. Keywork 'return' tidak akan mempengaruhi apapun di fungsi ini.
    */
-  forEach(func) {
-    this.entries().forEach(([key, value]) => func(key, value))
+  forEach(callbackFunc) {
+    this.entries().forEach(([key, value]) => callbackFunc(key, value))
   }
 
   /**
-   * @param {(key: string, value: T) => [string, T][]|any} func
-   * @return {[string, T][]|any}
+   * @param {(key: string, value: T) => [string, T][]|*} func
+   * @return {[string, T][]|*}
    */
   map(func) {
     return this.entries().map(([key, value]) => func(key, value))
   }
 
   /**
-   * @param {(key: string, value: T) => boolean} func
+   * Melakukan filtering kepada pasangan key-value berdasarkan logika boolean di 'callbackFunc'.
+   * @param {(key: string, value: T) => boolean} callbackFunc
    * @return {MLObject}
    */
-  filter(func) {
-    return MLObject.fromEntries(this.entries().immutableFilter(([key, value]) => func(key, value)))
+  filter(callbackFunc) {
+    return MLObject.fromEntries(this.entries().immutableFilter(([key, value]) => callbackFunc(key, value)))
   }
 
   /**
-   * Mendapatkan nilai berdasarkan key (bisa banyak) dari suatu object
-   * @param {string|{isDeleteNull: boolean}} keys
-   * @return {T|MLArray<T>}
+   * Mendapatkan value berdasarkan key (bisa banyak) dari MLObject
+   * @param {string|{isDeleteNull: boolean}} keys - Key" yang ingin diambil value nya. Parameter terakhir dapat diisi dengan options: isDeleteNull untuk menghapus value" yang tidak exist / null.
+   * @return {T|MLArray<T>} - Tipe data akan menjadi singular / plural (array) sesuai jumlah key yang dimasukkan di parameter.
    */
   get(...keys) {
     const { isDeleteNull = false } = getOptions(keys),
@@ -95,6 +89,18 @@ class MLObject {
   }
 
   /**
+   * Mengambil bentuk entries dari MLObject dan menghasilkan MLArray.
+   * Equalivent dengan Object.entries(object) tapi dengan return type MLArray.
+   * @return {MLArray<[string, T]>}
+   */
+  entries() {
+    if (!this.entriesVersion)
+      this.entriesVersion = initArray(Object.entries(this.object))
+    return this.entriesVersion
+  }
+
+  /**
+   * Mengambil keys dari MLObject dan menghasilkan MLArray yang berisi key"-nya.
    * @return {MLArray<string>}
    */
   keys() {
@@ -104,6 +110,7 @@ class MLObject {
   }
 
   /**
+   * Mengambil values dari MLObject dan menghasilkan MLArray yang berisi value"-nya.
    * @return {MLArray<T>}
    */
   values() {
@@ -113,6 +120,7 @@ class MLObject {
   }
 
   /**
+   * Mengambil key berdasarkan value (kebalikan dari perilaku object biasa pada umumnya).
    * @param {T} values
    * @return {MLString|MLString[]}
    */
@@ -156,7 +164,7 @@ class MLObject {
   }
 
   /**
-   * @param {mlArray|string} type
+   * @param {mlArray} type
    * @return {MLObject<string, MLArray>}
    */
   convertValueAs(type) {
@@ -167,12 +175,13 @@ class MLObject {
   }
 
   /**
+   * Inisialisasi objek awal ke class MLObject
    * @param {Object|MLObject} otherObject
    */
-  add(otherObject) {
+  _init(otherObject) {
     if (otherObject instanceof MLObject)
       otherObject = otherObject.object
-    this.object = otherObject
+    this.object = { ...this.object, ...otherObject }
     this.reset()
     this.forEach((key, value) => {
       if (!(key in this))
@@ -195,7 +204,7 @@ function initObject(object = {}) {
 
 /**
  * Cek apakah sebuah nilai merupakan objek plain, bukan array dan bukan null
- * @param {any} values
+ * @param {*} values
  * @return {boolean}
  */
 function isObject(...values) {

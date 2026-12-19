@@ -17,14 +17,14 @@ function getGlobalCache() {
 /**
  * @param {string} type
  * @param {string} cacheKey
- * @param {any} value
- * @param {number} duration
+ * @param {*} value
+ * @param {number} duration - In Hours
  */
-function addToGlobalCache(type, cacheKey, value, duration = 21600) {
+function addToGlobalCache(type, cacheKey, value, duration = 6) {
   const cache = getGlobalCache(),
     scriptCache = CacheService.getScriptCache()
   cache[type][cacheKey] = value
-  scriptCache.put('MASTER_APP_CACHE', JSON.stringify(cache), duration)
+  scriptCache.put('MASTER_APP_CACHE', toString(cache), duration * 3600)
 }
 
 function resetCache() {
