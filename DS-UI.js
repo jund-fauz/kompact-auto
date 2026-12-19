@@ -9,7 +9,7 @@ function toast(...params) {
 // Menampilkan halaman print
 /**
  * @param {GoogleAppsScript.HTML.HtmlTemplate} template
- * @param {Object|any} data
+ * @param {Object|*} data
  * @param {Object} options
  */
 function show(template, data, options = {}) {
@@ -27,7 +27,7 @@ function show(template, data, options = {}) {
 
 /**
  * @param {GoogleAppsScript.HTML.HtmlTemplate} template
- * @param {Object|null|any} data
+ * @param {Object|null|*} data
  * @return {GoogleAppsScript.HTML.HtmlOutput}
  */
 function templating(template, data = null) {

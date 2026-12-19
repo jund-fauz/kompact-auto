@@ -16,8 +16,8 @@ var ui = () => SpreadsheetApp.getUi(),
 
   ButtonSet = () => ui().ButtonSet,
 
-  { RANGE: RangeProt, SHEET: SheetProt } = SpreadsheetApp.ProtectionType,
-  { GOOGLE_SHEETS: Spreadsheet, FOLDER: Folder } = MimeType,
+  {RANGE: RangeProt, SHEET: SheetProt} = SpreadsheetApp.ProtectionType,
+  {GOOGLE_SHEETS: Spreadsheet, FOLDER: Folder} = MimeType,
 
   /** Type for Storage Manipulation */
   array = 'ARRAY',
@@ -29,6 +29,7 @@ var ui = () => SpreadsheetApp.getUi(),
 
   /** Sheet Type for Request Builder */
   Daily = 'DAILY',
+  DailyHelper = 'DAILY_HELPER',
   Monthly = 'MONTHLY',
   Active = 'ACTIVE',
   All = 'ALL',
@@ -42,13 +43,28 @@ var ui = () => SpreadsheetApp.getUi(),
   And = '&&',
   Or = '||',
 
-  Row = 'ROWS',
+  Left = 'LEFT',
+  Center = 'CENTER',
+  Right = 'RIGHT',
+
   Sheet = 'SHEET',
+  Row = 'ROWS',
   Column = 'COLUMNS',
-  Protection = 'Prot',
+  Protection = 'PROTECTION',
+  Filter = 'FILTER',
   Header = 'HEADER',
+  Range = 'RANGE',
+  RangeAndSheet = `${Range}&${Sheet}`,
 
   NotEmpty = '#NOT_EMPTY#',
+
+  /** Color Type */
+  Text = 'TEXT',
+  Background = 'BACKGROUND',
+
+  /** Conditional Formatting */
+  BooleanRule = 'booleanRule',
+  GradientRule = 'gradientRule',
 
   /**
    * @enum {RegExp}
@@ -71,13 +87,17 @@ var ui = () => SpreadsheetApp.getUi(),
   /** #Sheets API */
 
   /** ValueRenderOption */
-  Formatted = 'FORMATTED_VALUE',
-  Unformatted = 'UNFORMATTED_VALUE',
-  Formula = 'FORMULA',
+  AsFormatted = 'FORMATTED_VALUE',
+  AsUnformatted = 'UNFORMATTED_VALUE',
+  AsFormula = 'FORMULA',
 
   /** ValueInputOption */
   Raw = 'RAW',
   UserEntered = 'USER_ENTERED',
+
+  /** InsertDataOption */
+  InsertRows = 'INSERT_ROWS',
+  Overwrite = 'OVERWRITE',
 
   /** PasteType */
   PasteValues = 'PASTE_VALUES',
@@ -90,8 +110,8 @@ var ui = () => SpreadsheetApp.getUi(),
 
   /** MergeType */
   MergeAll = 'MERGE_ALL',
-  MergeColumns = 'MERGE_COLUMNS',
-  MergeRows = 'MERGE_ROWS',
+  MergeVertically = 'MERGE_COLUMNS',
+  MergeHorizontally = 'MERGE_ROWS',
 
   White = {
     red: 1,
@@ -139,4 +159,13 @@ var ui = () => SpreadsheetApp.getUi(),
   Yesterday = 'YESTERDAY',
   PastWeek = 'PAST_WEEK',
   PastMonth = 'PAST_MONTH',
-  PastYear = 'PAST_YEAR'
+  PastYear = 'PAST_YEAR',
+
+  /** Spreadsheet Value */
+  InvalidValues = ['#REF', '#ERROR!', 'Loading...', '#VALUE!'],
+
+  /** Action */
+  Get = 'Get',
+  Add = 'Add',
+  Update = 'Update',
+  Delete = 'Delete'

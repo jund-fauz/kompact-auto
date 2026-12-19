@@ -8,13 +8,23 @@ var isArray = Array.isArray
  */
 class MLArray extends Array {
   /**
+   * @template T
+   * @param {T} valueOrFunction
+   * @param {number} count
+   * @return {MLArray<T>}
+   */
+  static repeat(valueOrFunction, count = 1) {
+    return this.from({length: count}, typeof valueOrFunction === 'function' ? valueOrFunction : () => valueOrFunction)
+  }
+
+  /**
    * @param {T|Array<T|Object<string, T>>|Set<T>} array
    * @param {MLArrayOptions} options
    * @return {MLArray<T>}
    */
   static init(array = [], options = {}) {
-    const { flatting = false, deleteNull = false, unique = false, withLog = false, notSplitString = false } = options
-    let result = this.from(typeof array === 'string' && !notSplitString ? array.split(', ') :lazyWrap(array))
+    const {flatting = false, deleteNull = false, unique = false, withLog = false, notSplitString = false} = options
+    let result = this.from(typeof array === 'string' && !notSplitString ? array.split(', ') : lazyWrap(array))
     result.batchSize = 50000
     if (flatting)
       result.lazyFlat()
@@ -46,7 +56,7 @@ class MLArray extends Array {
    * @template T
    * @template U
    * @param {function(T, number, MLArray<T>): U} callbackFn
-   * @param {any} [thisArg]
+   * @param {*} [thisArg]
    * @return {MLArray<U>}
    */
   map(callbackFn, thisArg) {
@@ -62,7 +72,7 @@ class MLArray extends Array {
   }
 
   /**
-   * @param {function(T, number): any} callbackFunc
+   * @param {function(T, number): *} callbackFunc
    * @return {*[]}
    */
   mapCast(callbackFunc) {
@@ -76,11 +86,54 @@ class MLArray extends Array {
    * @return {MLArray<T>}
    */
   slice(start, end = null) {
-    if (sameWith(0, start, end, { logic: Or, withLog: !!this.withLog }))
+    if (sameWith(0, start, end, {logic: Or, withLog: !!this.withLog}))
       throw Error('Start / end tidak boleh 0')
     if (start >= 1)
       start = start - 1
     return end != null ? super.slice(start, end) : super.slice(start)
+  }
+
+  /**
+   * Memotong array setelah nilai tertentu
+   * @param {T} value
+   * @return {MLArray<T>}
+   */
+  sliceAfter(value) {
+    return this.slice(
+      this.position(value) + 1
+    )
+  }
+
+  /**
+   * Memotong array sebelum nilai tertentu
+   * @param {T} value
+   * @return {MLArray<T>}
+   */
+  sliceBefore(value) {
+    return this.slice(
+      1,
+      this.position(value) - 1
+    )
+  }
+
+  /**
+   * Memotong array setelah & sampai sebelum nilai tertentu
+   * @param {T} fromAfter
+   * @param {T} untilBefore
+   * @return {MLArray<T>}
+   */
+  sliceByValue(fromAfter, untilBefore) {
+    return this.sliceAfter(fromAfter).sliceBefore(untilBefore)
+  }
+
+  /**
+   * Equalivant dengan indexOf tetapi one-based index
+   * @param {T} value
+   * @return {number}
+   */
+  position(value) {
+    let index = this.indexOf(value)
+    return index + 1
   }
 
   /**
@@ -95,7 +148,7 @@ class MLArray extends Array {
       case 1:
         return String(this[0])
     }
-    const { and = 'dan', separator = ', ' } = options
+    const {and = 'dan', separator = ', '} = options
     return `${this.slice(1, -1).join(separator)} ${and} ${this.at(-1)}`
   }
 
@@ -103,8 +156,8 @@ class MLArray extends Array {
    * @param {T|{many: boolean}} values
    * @return {MLArray}
    */
-  push(...values) {
-    const { many = false } = getOptions(values),
+  flatPush(...values) {
+    const {many = false} = getOptions(values),
       process = values => this.batch(values.length, i => super.push(...values.slice(i, i + this.batchSize)))
     if (many)
       this.forEach((_, no) => values[no] && process(values[no]))
@@ -128,6 +181,15 @@ class MLArray extends Array {
   }
 
   /**
+   * @param values
+   * @return {MLArray<T>}
+   */
+  delete(...values) {
+    values = values.lazyFlat()
+    return this.filter(data => isArray(data) || data instanceof Array ? initArray(data).delete(values) : !values.includes(data))
+  }
+
+  /**
    * @param {function(T, number, MLArray<T>): boolean} predicate
    * @return {MLArray<T>}
    */
@@ -141,7 +203,7 @@ class MLArray extends Array {
    * @param from
    */
   batch(length, callbackFunction, from = 0) {
-    iterate(i => callbackFunction(i), { until: length, addition: this.batchSize, from })
+    iterate(i => callbackFunction(i), {until: length, addition: this.batchSize, from})
   }
 
   /**
@@ -157,11 +219,11 @@ class MLArray extends Array {
   }
 
   /**
-   * @param {number|string|{defaultIndex: boolean}} at
+   * @param {number|string|number[]|string[]|{defaultIndex: boolean}} at
    * @return {T|T[]}
    */
   get(...at) {
-    const { defaultIndex = false } = getOptions(at)
+    const {defaultIndex = false} = getOptions(at)
     at = at.lazyFlat()
     /**
      * @param {number} index
@@ -173,6 +235,21 @@ class MLArray extends Array {
         ? this[index - !defaultIndex]
         : this.at(index)
     return at.length > 2 ? at.map(process) : process(at[0])
+  }
+
+  clone() {
+    return initArray([...this])
+  }
+
+  /**
+   * Immutable version of `push()` & return changed `array`
+   *
+   * @param {T} data
+   */
+  add(...data) {
+    const result = this.clone()
+    result.push(...data)
+    return result
   }
 
   /**
@@ -193,18 +270,18 @@ class MLArray extends Array {
   }
 
   /**
-   * @param {any} search
+   * @param {*} search
    * @param {{plus?: number, withLog?: boolean}} options
-   * @return {number[]|number[][]}
+   * @return {[number, number][]}
    */
   search(search, options = {}) {
-    const { plus = 0 } = options
+    const {plus = 0} = options
     let rows = [], firstRow = null, currentRow = null
     if (this.withLog) {
-      Logger.log(`Function Name: getIndexes`)
-      Logger.log(`Search Value: ${JSON.stringify(search)}`)
-      Logger.log(`Values: ${this}`)
-      Logger.log(`Index Plus: ${plus}`)
+      log('Function Name: search')
+      log('Search Value:', search)
+      log('Values:', this)
+      log('Index Plus:', plus)
     }
     if (typeof search !== 'function')
       search = lazyWrap(search)
@@ -281,7 +358,7 @@ class MLArray extends Array {
    * @param {number|{useWrap?: number, isZeroBasedIndex?: boolean}} at
    */
   extract(...at) {
-    const { useWrap = 0, isZeroBasedIndex = false } = getOptions(at),
+    const {useWrap = 0, isZeroBasedIndex = false} = getOptions(at),
       /**
        * @param {MLArray} content
        * @param {number} at
@@ -296,7 +373,7 @@ class MLArray extends Array {
   }
 
   /**
-   * @param {Ascending|Descending|string} orderBy
+   * @param {Ascending|Descending} orderBy
    */
   sort(orderBy = Ascending) {
     return super.sort((a, b) => {
@@ -322,7 +399,7 @@ class MLArray extends Array {
    * @param {function(T, number, MLArray<T>)} callbackFunc
    */
   iterate(callbackFunc) {
-    iterate(i => callbackFunc(this[i], i, this), { from: 0, until: this.length, untilBefore: true })
+    iterate(i => callbackFunc(this[i], i, this), {from: 0, until: this.length, untilBefore: true})
   }
 
   /**
@@ -354,14 +431,25 @@ class MLArray extends Array {
   /**
    * Mengecek tipe data menggunakan "typeof" bawaan JavaScript untuk banyak variabel sekaligus
    * @param {string} type
-   * @param {{logic?: And|Or|string}} options
+   * @param {{logic?: And|Or}} options
    * @return {boolean}
    */
   isTypeOf(type, options = {}) {
-    const { logic = And } = options
+    const {logic = And} = options
     return logic === And
       ? this.every(val => type === 'string' ? isString(val) : typeof val === type)
       : this.some(val => type === 'string' ? isString(val) : typeof val === type)
+  }
+
+  /**
+   * Log array
+   * @param {?string} what
+   */
+  log(what = null) {
+    if (what)
+      log(this[what])
+    else
+      log(this)
   }
 }
 
@@ -372,6 +460,11 @@ Array.prototype.asMLArray = function () {
 Array.prototype.lazyFlat = function () {
   return flat(this)
 }
+
+Array.prototype.delete = function (...values) {
+  values = values.lazyFlat()
+  return this.filter(data => isArray(data) || data instanceof Array ? data.delete(values) : !values.includes(data))
+};
 
 /**
  * @template T
@@ -390,16 +483,16 @@ function initArray(array = [], options = {}) {
  * @return {T[]}
  */
 function repeat(valueOrFunction, count = 1) {
-  return Array.from({ length: count }, typeof valueOrFunction === 'function' ? valueOrFunction : () => valueOrFunction)
+  return Array.from({length: count}, typeof valueOrFunction === 'function' ? valueOrFunction : () => valueOrFunction)
 }
 
 /**
  * @template T
  * @param {T[]} array
- * @return {any[]}
+ * @return {*[]}
  */
 function flat(array) {
-  return array.some(isArray) ? array.flat(Infinity) : array
+  return array.some(data => isArray(data) || data instanceof MLArray) ? array.flat(Infinity) : array
 }
 
 /**
@@ -414,7 +507,7 @@ function unique(...array) {
 }
 
 /**
- * @param {any[]} array
+ * @param {*[]} array
  * @return {Object}
  */
 function getOptions(array) {
@@ -428,7 +521,7 @@ function getOptions(array) {
  * @return {Array<T>}
  */
 function wrap(value, dimension = 1) {
-  iterate(() => value = [value], { until: dimension })
+  iterate(() => value = [value], {until: dimension})
   return value
 }
 
@@ -438,12 +531,12 @@ function wrap(value, dimension = 1) {
  * @return {T[]}
  */
 function lazyWrap(value) {
-  if (typeof value !== 'string' && !(value instanceof String) && isIterable(value)) return value
+  if (!isString(value) && isIterable(value)) return value
   return wrap(value)
 }
 
 /**
- * @param {any} arg
+ * @param {*} arg
  * @return {boolean}
  */
 function isAllArray(...arg) {
@@ -452,4 +545,12 @@ function isAllArray(...arg) {
 
 function isIterable(value) {
   return typeof value?.[Symbol.iterator] === 'function'
+}
+
+/**
+ * @param {*[]|*} arrays
+ * @return {*[]}
+ */
+function merge(...arrays) {
+  return arrays.flat(1)
 }

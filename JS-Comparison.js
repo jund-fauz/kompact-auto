@@ -1,5 +1,5 @@
 /**
- * @typedef {And|Or|string} Logic
+ * @typedef {And|Or} Logic
  */
 
 /**
@@ -22,7 +22,7 @@ function containOneOf(value, ...contains) {
 }
 
 /**
- * @param {any} arr
+ * @param {*} arr
  * @return {boolean}
  */
 function isSame(...arr) {
@@ -30,33 +30,40 @@ function isSame(...arr) {
 }
 
 /**
- * @param {any} value
- * @param {any|{withLog?: boolean, logic: Logic}} arr
+ * @param {*} value
+ * @param {*|{withLog?: boolean, logic: Logic}} arr
  * @return {boolean}
  */
 function sameWith(value, ...arr) {
-  const { withLog = true, logic = And } = (
+  const { withLog = false, logic = And } = (
     isObject(arr.at(-1)) &&
     ('withLog' in arr.at(-1)
       || 'logic' in arr.at(-1))
   ) ? getOptions(arr) : {}
-  arr = arr.lazyFlat()
+  if (!isAllArray(...arr))
+    arr = arr.lazyFlat()
   if (withLog) {
-    Logger.log(`Value: ${JSON.stringify(value)}`)
-    Logger.log(`Compare With: ${JSON.stringify(arr)}`)
+    Logger.log(`Value: ${toString(value)}`)
+    Logger.log(`Compare With: ${toString(arr)}`)
   }
-  const compare = val =>
-    isObject(value) && isObject(val)
-      ? Object.keys(val).every(key => val[key] === value[key])
-      : val === value
+  const compare = val => {
+    switch (true) {
+      case isObject(value) && isObject(val):
+        return Object.keys(val).every(key => val[key] === value[key])
+      case isAllArray(value, val):
+        return toString(val.sort()) === toString(value.sort())
+      default:
+        return val === value
+    }
+  }
   return logic === And
     ? arr.every(compare)
     : arr.some(compare)
 }
 
 /**
- * @param {any} value
- * @param {any} arr
+ * @param {*} value
+ * @param {*} arr
  * @return {boolean}
  */
 function notSameWith(value, ...arr) {
@@ -103,7 +110,7 @@ function lowerThan(value, ...comparations) {
 }
 
 /**
- * @param {any|{logic: Logic}} array
+ * @param {*|{logic: Logic}} array
  * @return {boolean}
  */
 function isTruthy(...array) {
@@ -115,7 +122,7 @@ function isTruthy(...array) {
 }
 
 /**
- * @param {any|{logic: Logic}} array
+ * @param {*|{logic: Logic}} array
  * @return {boolean}
  */
 function isFalsy(...array) {
@@ -129,7 +136,7 @@ function isFalsy(...array) {
 /**
  * Mengecek tipe data menggunakan "typeof" bawaan JavaScript untuk banyak variabel sekaligus
  * @param {string} type
- * @param {any} array
+ * @param {*} array
  * @return {boolean}
  */
 function isTypeOf(type, ...array) {

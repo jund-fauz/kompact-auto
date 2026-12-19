@@ -2,7 +2,7 @@ var Break = 'BREAK'
 
 /**
  * @template T
- * @param {() => void|T} func
+ * @param {(number) => void|number|*} func
  * @param {{from?: number, until?: number, untilBefore?: boolean, addition?: number, withReturnValue?: boolean}} options
  * @return {void|T[]}
  */
@@ -32,7 +32,7 @@ function iterate(func, options = {}) {
  * @template T
  * @param {() => void|T} func
  * @param {Object} options
- * @return {void|T[]|any}
+ * @return {void|T[]|*}
  */
 function retry(func, options = {}) {
   const { attempts = 3, waitingInSec = 2, withReturnValue = false, fallback = null } = options
@@ -43,6 +43,7 @@ function retry(func, options = {}) {
       else
         func()
     } catch (e) {
+      log('Retry', `${attempt}/${attempts}:`, e.message, '\n', e.stack)
       if (attempt === attempts) {
         if (typeof fallback === 'function')
           if (withReturnValue)
@@ -53,8 +54,7 @@ function retry(func, options = {}) {
           return fallback
         throw e
       }
-      Logger.log(`Retry ${attempt}/${attempts}: ${e.message}`)
-      Utilities.sleep(attempt * waitingInSec * 1000)
+      wait(attempt * waitingInSec)
     }
   }
 }
