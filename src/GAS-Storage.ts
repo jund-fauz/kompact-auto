@@ -1,21 +1,20 @@
+import { array, initArray, initObject, isArray, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap, localize } from '@jund-fauz/j-kompact'
+
 /** Manipulasi Storage App Script */
-class Storage {
-  /** @param {PropertiesService.Properties} storage */
-  constructor(storage) {
+export class Storage {
+  storage: GoogleAppsScript.Properties.Properties
+  localData?: KObject<any>
+
+  constructor(storage: GoogleAppsScript.Properties.Properties) {
     this.storage = storage
   }
 
-  /**
-   * @param {string|string[]} keys
-   * @return {MLObject|MLArray|*|null}
-   */
-  get(...keys) {
-    const keysMLArray = MLArray.init(keys, { flatting: true })
-    let result = keysMLArray.mapToObject(key => ({
+  get(...keys: Array<string | string[]>): any {
+    const keysKArray = KArray.init(keys, { flatting: true }) as KArray<string>
+    let result: any = keysKArray.mapToObject(key => ({
       [key]: parse(this.storage.getProperty(key) ?? 'null')
     }))
-    if (keysMLArray.length > 1) {
-      /** @type {MLObject} */
+    if (keysKArray.length > 1) {
       this.localData = result
       return result
     }
@@ -27,15 +26,10 @@ class Storage {
     return result
   }
 
-  /**
-   * @param {string|string[]|MLObject} keys
-   * @param {Object|Object[]|null} values
-   * @return {Storage}
-   */
-  set(keys, values = null) {
+  set(keys: any, values: any = null): Storage {
     if (this.localData)
       this.localData.set(keys, values)
-    const process = (key, value) => {
+    const process = (key: string, value: any) => {
       this.storage.setProperty(key, JSON.stringify(value))
       return { [key]: value }
     }
@@ -43,32 +37,26 @@ class Storage {
       process(keys, values)
     else if (values) {
       if (keys.length !== values.length)
-        throw Error('Panjang keys dan values tidak sama.')
-      keys.forEach((key, no) => process(key, values[no]))
+        throw Error(localize({ id: 'Panjang keys dan values tidak sama.', en: 'keys and values do not have the same length.' }))
+      keys.forEach((key: string, no: number) => process(key, values[no]))
     } else
       keys.forEach(process)
     return this
   }
 
-  /**
-   * @param {string|string[]|MLArray<string>} keys
-   * @param {*|*[]} values
-   * @param {{defaultWrapAs: object|array|null}} options
-   * @return {Object}
-   */
-  add(keys, values, options = {}) {
+  add(keys: any, values: any, options: { defaultWrapAs?: typeof object | typeof array | null } = {}): Storage {
     const { defaultWrapAs = null } = options
     keys = initArray(keys)
     values = lazyWrap(values)
     let currentDatas = this.get(keys)
-    if (!(currentDatas instanceof MLObject))
+    if (!(currentDatas instanceof KObject))
       currentDatas = initObject({ [keys[0]]: currentDatas })
-    keys.iterate((key, no) => {
+    keys.iterate((key: string, no: number) => {
       switch (currentDatas[key]?.constructor?.name) {
-        case mlArray:
+        case kArray:
           currentDatas[key].push(values[no])
           break
-        case mlObject:
+        case kObject:
           currentDatas.set(key, { ...currentDatas[key], ...values[no] })
           break
         default:
@@ -90,11 +78,8 @@ class Storage {
     return this.set(currentDatas)
   }
 
-  /**
-   * @param {string|string[]} keys
-   */
-  delete(...keys) {
-    initArray(keys, { flatting: true }).iterate(key => this.storage.deleteProperty(key))
+  delete(...keys: Array<string | string[]>) {
+    initArray(keys, { flatting: true }).iterate(key => this.storage.deleteProperty(key as string))
     return this
   }
 
@@ -104,10 +89,6 @@ class Storage {
   }
 }
 
-/**
- * @param {GoogleAppsScript.Properties.Properties} storage
- * @return {Storage}
- */
-function initStorage(storage) {
+export function initStorage(storage: GoogleAppsScript.Properties.Properties): Storage {
   return new Storage(storage)
 }

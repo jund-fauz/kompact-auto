@@ -1,0 +1,165 @@
+/**
+ * Builds kompact-auto into one folder of Apps Script files, laid out like master-library
+ * (`JS-Array.js`, `DS-Range.js`, `Z Type.js`, ...): bun run build  →  dist/
+ *
+ * 1. j-kompact (../j-kompact/src) and the `.ts` files of src/ are built with j-kompact's `buildGas()`
+ *    (ts-to-jsdoc, JSDoc in the master-library style, ES2020, ESLint).
+ * 2. Every j-kompact file goes into the master-library file that holds its functions (`FILE_OF`);
+ *    a kompact-auto file of the same name is appended after it (e.g. `JS-String.js`, `Z Type.js`).
+ * 3. A name declared by both:
+ *    - a class (`KString`): j-kompact's one is renamed (`JKompactKString`), kompact-auto's one extends it;
+ *    - a function (`initString`): j-kompact's one is dropped, so the whole library uses kompact-auto's one.
+ * 4. The `.js` files of src/ that are not converted yet are copied as they are, and so are
+ *    `appsscript.json` and, when they exist locally, the private `Z Internal *.js` files (not in git).
+ * 5. The build fails when a top-level `class`, `const`, `let` or `function` is declared twice,
+ *    which Apps Script rejects or silently overrides.
+ */
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { buildGas } from '../../j-kompact/scripts/build-gas.ts'
+import jKompact from '../../j-kompact/package.json' with { type: 'json' }
+
+const jKompactDir = resolve(import.meta.dir, '../../j-kompact'),
+  outDir = 'dist',
+  partsDir = 'dist.parts',
+  // j-kompact file -> master-library file
+  FILE_OF: Record<string, string> = {
+    'Array.js': 'JS-Array.js',
+    'Boolean.js': 'JS-Boolean.js',
+    'Comparison.js': 'JS-Comparison.js',
+    'Date.js': 'JS-Date.js',
+    'Utilites.js': 'JS-Date.js',
+    'Dynamic.js': 'GAS-Functionality.js',
+    'Error.js': 'JS-Error.js',
+    'Iteration.js': 'JS-Iteration.js',
+    'Language.js': 'JS-Language.js',
+    'Logic.js': 'JS-Logic.js',
+    'Manipulation.js': 'JS-Manipulation.js',
+    'Math.js': 'JS-Math.js',
+    'Number.js': 'JS-Number.js',
+    'Object.js': 'JS-Object.js',
+    'Operation.js': 'JS-Operation.js',
+    'String.js': 'JS-String.js',
+    'Type.js': 'Z Type.js'
+  },
+  // Exported by a kompact-auto file, but not visible to the projects that use the library (like master-library)
+  KEEP_CONST = ['CacheType'],
+  header = `// Built from kompact-auto (src/) and j-kompact v${jKompact.version}: edit the source, not this file.`
+
+/**
+ * The top-level declarations of a built file.
+ */
+function declarations(code: string): Array<{ kind: string, name: string }> {
+  return [...code.matchAll(/^(class|const|let|var|function|async function) +([\w$]+)/gm)]
+    .map(([, kind, name]) => ({ kind: kind!.replace('async ', ''), name: name! }))
+}
+
+/**
+ * Removes a top-level function (and the JSDoc right above it) from a built file.
+ */
+function dropFunction(code: string, name: string): string {
+  const lines = code.split('\n'),
+    start = lines.findIndex(line => new RegExp(`^(async )?function ${name}\\(`).test(line))
+  if (start < 0)
+    return code
+  let end = start
+  while (lines[end] !== '}')
+    end++
+  let from = start
+  if (lines[from - 1]?.trim() === '*/')
+    while (!lines[from - 1]!.startsWith('/**'))
+      from--
+  if (from !== start)
+    from--
+  lines.splice(from, end - from + 1)
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/**
+ * Replaces the names imported with an alias (`import { KString as BaseKString }`) by the names of the build.
+ */
+function importAliases(source: string, renamed: Record<string, string>): Record<string, string> {
+  const aliases: Record<string, string> = {}
+  for (const [, names] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*'@jund-fauz\/j-kompact'/g))
+    for (const [, original, alias] of names!.matchAll(/(?:type\s+)?([\w$]+)\s+as\s+([\w$]+)/g))
+      aliases[alias!] = renamed[original!] ?? original!
+  return aliases
+}
+
+rmSync(outDir, { recursive: true, force: true })
+rmSync(partsDir, { recursive: true, force: true })
+
+// 1. Build both sources
+const jKompactFiles = await buildGas({ srcDir: join(jKompactDir, 'src'), outDir: join(partsDir, 'j-kompact'), header: '' }),
+  ownFiles = await buildGas({ srcDir: 'src', outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
+const read = (part: string, file: string) => readFileSync(join(partsDir, part, file), 'utf8').replace(/^\n/, '')
+
+const unmapped = jKompactFiles.filter(file => !FILE_OF[file])
+if (unmapped.length)
+  throw Error(`No master-library file for the j-kompact file(s): ${unmapped.join(', ')} (add them to FILE_OF)`)
+
+// 3. Names declared by both
+const jKompactNames = new Map(jKompactFiles.flatMap(file => declarations(read('j-kompact', file)).map(({ kind, name }) => [name, kind] as const))),
+  ownNames = new Map(ownFiles.flatMap(file => declarations(read('kompact-auto', file)).map(({ kind, name }) => [name, kind] as const))),
+  renamed: Record<string, string> = {},
+  dropped: string[] = []
+for (const [name, kind] of ownNames) {
+  if (!jKompactNames.has(name))
+    continue
+  if (kind === 'class' && jKompactNames.get(name) === 'class')
+    renamed[name] = `JKompact${name}`
+  else if (kind === 'function' && jKompactNames.get(name) === 'function')
+    dropped.push(name)
+  else
+    throw Error(`'${name}' is declared by j-kompact (${jKompactNames.get(name)}) and kompact-auto (${kind})`)
+}
+
+// 2. One file per master-library file
+const files = new Map<string, string[]>()
+const add = (file: string, code: string) => files.set(file, [...(files.get(file) ?? []), code])
+for (const file of jKompactFiles) {
+  let code = read('j-kompact', file)
+  for (const [name, newName] of Object.entries(renamed))
+    code = code.replace(new RegExp(`\\b${name}\\b`, 'g'), newName)
+  for (const name of dropped)
+    code = dropFunction(code, name)
+  add(FILE_OF[file]!, code)
+}
+for (const file of ownFiles) {
+  let code = read('kompact-auto', file)
+  const aliases = importAliases(readFileSync(join('src', file.replace(/\.js$/, '.ts')), 'utf8'), renamed)
+  for (const [alias, name] of Object.entries(aliases))
+    code = code.replace(new RegExp(`\\b${alias}\\b`, 'g'), name)
+  add(file, code)
+}
+
+mkdirSync(outDir, { recursive: true })
+for (const [file, parts] of files)
+  writeFileSync(join(outDir, file), `${header}\n${parts.join('\n')}`)
+
+// 4. Files copied as they are
+const copied = readdirSync('src').filter(file => file.endsWith('.js'))
+for (const file of copied) {
+  if (files.has(file))
+    throw Error(`src/${file} has the same name as a built file`)
+  copyFileSync(join('src', file), join(outDir, file))
+}
+copyFileSync('appsscript.json', join(outDir, 'appsscript.json'))
+const internal = readdirSync('.').filter(file => /^Z Internal .*\.js$/.test(file))
+for (const file of internal)
+  copyFileSync(file, join(outDir, file))
+
+// 5. No name declared twice
+const seen = new Map<string, string>()
+for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort())
+  for (const { kind, name } of declarations(readFileSync(join(outDir, file), 'utf8'))) {
+    if (seen.has(name) && (kind !== 'var' || !seen.get(name)!.startsWith('var ')))
+      throw Error(`'${name}' is declared twice: ${seen.get(name)} and ${kind} in ${file}`)
+    seen.set(name, `${kind} in ${file}`)
+  }
+
+rmSync(partsDir, { recursive: true, force: true })
+console.log(`Built ${files.size} files and copied ${copied.length + internal.length} into ${outDir}/` +
+  (Object.keys(renamed).length ? `\n- renamed from j-kompact: ${Object.entries(renamed).map(([a, b]) => `${a} -> ${b}`).join(', ')}` : '') +
+  (dropped.length ? `\n- dropped from j-kompact (kompact-auto's one is used): ${dropped.join(', ')}` : '') +
+  (internal.length ? `\n- private files: ${internal.join(', ')}` : ''))

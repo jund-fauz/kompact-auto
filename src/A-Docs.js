@@ -45,7 +45,7 @@
 
   2. Fungsi yang Memanggil Fungsi Lain
      -> Fungsi yang di dalamnya terdapat pemanggilan ke fungsi lain di library ini.
-     - add (memanggil: getColumnNum, isString, lazyWrap, notSameWith)
+     - #add (memanggil: getColumnNum, isString, lazyWrap, notSameWith)
      - addToGlobalCache (memanggil: getGlobalCache)
      - alert (memanggil: initString, ui)
      - batchUpdate (memanggil: retry)
@@ -73,7 +73,7 @@
      - max (memanggil: flat)
      - notSameWith (memanggil: compare, flat)
      - parse (memanggil: isAllArray)
-     - process (memanggil: add, editRange, flat, getColumnLetter, getOptions, initArray, initObject, initString, isAllArray, isEmpty, isObject, isSame, isString, isTypeOf, iterate, lazyWrap, max, repeat, sum, toString, trim, unique, wrap)
+     - process (memanggil: #add, editRange, flat, getColumnLetter, getOptions, initArray, initObject, initString, isAllArray, isEmpty, isObject, isSame, isString, isTypeOf, iterate, lazyWrap, max, repeat, sum, toString, trim, unique, wrap)
      - protect (memanggil: between, lazyWrap)
      - rowProcess (memanggil: containOneOf, filterCriteria, flat, initObject, sameWith)
      - sameWith (memanggil: getOptions, isObject)
@@ -83,14 +83,14 @@
      - syncRoles (memanggil: retry)
      - templating (memanggil: isObject)
      - toA1Notation (memanggil: getColumnLetter, test)
-     - toMLDate (memanggil: initDate, isDate)
+     - toKDate (memanggil: initDate, isDate)
      - trim (memanggil: initObject, isObject, isString)
      - ui (memanggil: initArray)
      - wrap (memanggil: iterate)
 
   3. Fungsi yang Dipanggil Fungsi Lain
      -> Fungsi yang digunakan/dipanggil oleh fungsi lain di library ini.
-     - add (dipanggil oleh: process)
+     - #add (dipanggil oleh: process)
      - addToGlobalCache (dipanggil oleh: getFileIdByName, getFolderIdFromPath)
      - batchUpdate (dipanggil oleh: createRequest, formattingFunc)
      - between (dipanggil oleh: formattingFunc, isDate, isYear, protect)
@@ -99,24 +99,24 @@
      - filterCriteria (dipanggil oleh: rowProcess)
      - flat (dipanggil oleh: isSame, lowerThan, max, notSameWith, process, rowProcess, subtract, sum)
      - getColumnLetter (dipanggil oleh: getEventDetail, process, toA1Notation)
-     - getColumnNum (dipanggil oleh: add, formattingFunc)
+     - getColumnNum (dipanggil oleh: #add, formattingFunc)
      - getEventDetail (dipanggil oleh: getRemoteEventDetail)
      - getFolderIdFromPath (dipanggil oleh: getFileIdByName, getFileIdsIn)
      - getGlobalCache (dipanggil oleh: addToGlobalCache, formattingFunc, getFileIdByName, getFolderIdFromPath)
      - getOptions (dipanggil oleh: containOneOf, isFalsy, isTruthy, isTypeOf, lowerThan, process, sameWith, subtract)
      - isAllArray (dipanggil oleh: parse, process)
-     - isDate (dipanggil oleh: formattingFunc, toMLDate)
+     - isDate (dipanggil oleh: formattingFunc, toKDate)
      - isEmpty (dipanggil oleh: process)
      - isIterable (dipanggil oleh: lazyWrap)
      - isObject (dipanggil oleh: compare, filterCriteria, getOptions, initDate, process, sameWith, show, templating, trim)
      - isSame (dipanggil oleh: process)
-     - isString (dipanggil oleh: add, filterCriteria, formattingFunc, isTypeOf, process, trim)
+     - isString (dipanggil oleh: #add, filterCriteria, formattingFunc, isTypeOf, process, trim)
      - isTypeOf (dipanggil oleh: containOneOf, process, sum)
      - iterate (dipanggil oleh: formattingFunc, process, wrap)
-     - lazyWrap (dipanggil oleh: add, between, formattingFunc, process, protect)
+     - lazyWrap (dipanggil oleh: #add, between, formattingFunc, process, protect)
      - max (dipanggil oleh: process)
      - me (dipanggil oleh: filterCriteria)
-     - notSameWith (dipanggil oleh: add, formattingFunc, getFileIdByName)
+     - notSameWith (dipanggil oleh: #add, formattingFunc, getFileIdByName)
      - parse (dipanggil oleh: filterCriteria, getGlobalCache)
      - protect (dipanggil oleh: filterCriteria)
      - repeat (dipanggil oleh: between, formattingFunc, process)
@@ -132,7 +132,7 @@
 
   4. Penjelasan Fungsi
      -> Rangkuman penjelasan kegunaan dari setiap fungsi global di library ini.
-     - add: (TBD)
+     - #add: (TBD)
      - addToGlobalCache: Menambahkan data state ke cache memory lokal maupun CacheService GAS.
      - alert: Modal Pop-up box confirmation dialog UI statis natif SpreadsheetApp environment dengan button response.
      - batchUpdate: Central interface eksekutor payload request array method 'Sheets.Spreadsheets.batchUpdate'.
@@ -189,7 +189,7 @@
      - test: Diagnostic ping verifikasi koneksi library dari project consumer yang mencetak status Connected ke Logger.
      - toA1Notation: Converter object GridRange (index x,y) menjadi penamaan A1 Notation string readable.
      - toJSObject: (TBD)
-     - toMLDate: Konverter serial number tanggal Google Sheets epoch 30 Des 1899 ke native JS Date object dengan validasi isDate.
+     - toKDate: Konverter serial number tanggal Google Sheets epoch 30 Des 1899 ke native JS Date object dengan validasi isDate.
      - toSpreadsheetDate: Mengubah JS native timestamp dates/string menjadi angka float serial Google Sheets tanggal.
      - toast: Trigger render kotak popup kecil notifikasi ringan auto-hide di sudut workspace document UI pemakai.
      - trim: Deep-trim rekursif universal yang memproses string array dan object secara rekursif menghapus whitespace di kedua ujung nilai string.
@@ -208,16 +208,17 @@
        > rowCount: Menghitung jumlah baris dalam rentang A1N menggunakan selisih baris awal dan akhir, return Infinity jika tidak terdefinisi.
        > toGrid: Mengonversi A1N menjadi objek GridRange JSON {sheetId, startColumnIndex, endColumnIndex, startRowIndex, endRowIndex} untuk Sheets API.
 
-     - MLArray: Extended Array subclass data structure utama library dengan 1-based indexing batch-safe mutation dan chainable utility methods.
+     - KArray: Extended Array subclass data structure utama library dengan 1-based indexing batch-safe mutation dan chainable utility methods.
        > initArray: (TBD)
-       > init: Static factory yang membuat MLArray dari array/Set/value dengan opsi auto-flat, deleteNull, dan unique.
-       > map: Override map bawaan sebagai jembatan tipe IntelliSense yang mengembalikan MLArray.
-       > mapCast: Map yang otomatis meng-cast sub-array menjadi MLArray sebelum dikirim ke callback.
-       > mapToObject: Shorthand map + parse, mengonversi hasil mapping ke MLObject.
+       > init: Static factory yang membuat KArray dari array/Set/value dengan opsi auto-flat, deleteNull, dan unique.
+       > map: Override map bawaan sebagai jembatan tipe IntelliSense yang mengembalikan KArray.
+       > mapCast: Map yang otomatis meng-cast sub-array menjadi KArray sebelum dikirim ke callback.
+       > mapToObject: Shorthand map + parse, mengonversi hasil mapping ke KObject.
        > slice: Override slice dengan 1-based index; throw error jika start/end bernilai 0.
        > join: Override join dengan pemisah 'dan' di elemen terakhir untuk keterbacaan bahasa Indonesia.
        > push: Override push dengan batch-safe chunking dan opsi 'many' untuk push paralel ke multi-index.
-       > filter: Override filter in-place mutation yang mengubah array asli tanpa membuat salinan baru.
+       > filter: Filter bawaan (tidak mengubah array asli), mengembalikan KArray baru.
+       > change: Filter in-place mutation yang mengubah array asli tanpa membuat salinan baru.
        > batch: Iterator helper yang menjalankan callback per chunk sejumlah batchSize dari posisi from hingga length.
        > lazyFlat: Meratakan array hanya jika memang ada nested sub-array, menghindari flat yang tidak perlu.
        > get: Akses elemen dengan 1-based index, mendukung negatif index dan multi-index return array.
@@ -231,21 +232,21 @@
        > toParam: Transpose 2D array — mengubah baris menjadi kolom per-index.
        > extract: Mengekstrak kolom tertentu dari 2D array berdasarkan 1-based index, mendukung multi-kolom dan wrap.
        > sort: Override sort dengan dukungan Ascending/Descending dan auto-deteksi number vs string comparison.
-       > parse: Konversi array ke MLObject via fromEntries (jika 2D) atau assign (jika array of objects).
+       > parse: Konversi array ke KObject via fromEntries (jika 2D) atau assign (jika array of objects).
 
-     - MLObject: Object wrapper class dengan cached entries keys values iterasi fungsional chainable dan reverse lookup utility methods.
-       > initObject: Factory function pembuat instans MLObject wrapper dari plain object native JS.
-       > fromEntries: Static factory yang membuat MLObject dari array entries [[key, value], ...].
-       > assign: Static factory yang menggabungkan array of objects menjadi satu MLObject via Object.assign iteratif.
+     - KObject: Object wrapper class dengan cached entries keys values iterasi fungsional chainable dan reverse lookup utility methods.
+       > initObject: Factory function pembuat instans KObject wrapper dari plain object native JS.
+       > fromEntries: Static factory yang membuat KObject dari array entries [[key, value], ...].
+       > assign: Static factory yang menggabungkan array of objects menjadi satu KObject via Object.assign iteratif.
        > reverse: Membalik seluruh pasangan {key: value} menjadi {value: key} dalam object.
        > entries: Mengembalikan cached array entries [key, value] dari object, hanya dihitung sekali.
        > reEntries: Map + fromEntries — mentransformasi entries dengan callback lalu rebuild menjadi plain object.
        > forEach: Iterasi seluruh entries dengan callback(key, value) tanpa return value.
        > map: Iterasi seluruh entries dengan callback(key, value) dan mengembalikan array hasil mapping.
-       > filter: Memfilter entries berdasarkan callback(key, value) boolean dan mengembalikan MLObject baru.
+       > filter: Memfilter entries berdasarkan callback(key, value) boolean dan mengembalikan KObject baru.
        > getValue: Mengambil value berdasarkan satu atau banyak key, mendukung opsi isDeleteNull untuk membersihkan null.
-       > keys: Mengembalikan cached MLArray berisi seluruh key dari object.
-       > values: Mengembalikan cached MLArray berisi seluruh value dari object.
+       > keys: Mengembalikan cached KArray berisi seluruh key dari object.
+       > values: Mengembalikan cached KArray berisi seluruh value dari object.
        > getKeyByValue: Reverse lookup — mencari key berdasarkan value yang diberikan, mendukung multi-value.
        > delete: Menghapus key dari object internal dan instance property, mereset cache entries/keys/values.
 
@@ -256,7 +257,7 @@
        > selectedItems: Mengembalikan objek detail range aktif (sheet, range, kolom, baris, value) dari seleksi user.
        > selectedItem: Mengembalikan objek detail cell aktif tunggal (sheet, range, column, row, value).
        > get: Wrapper Sheets.Spreadsheets.get dengan parameter fields dan ranges, mendukung opsi sheet filter.
-       > headers: Mengambil baris header dari sheet dengan caching global, mengembalikan MLArray dengan unshift placeholder.
+       > headers: Mengambil baris header dari sheet dengan caching global, mengembalikan KArray dengan unshift placeholder.
        > column: Resolver nama kolom ke nomor/huruf kolom berdasarkan header row, mendukung multi-kolom dan prefix.
        > max: Mengambil jumlah maksimum baris atau kolom dari grid properties sheet dengan caching.
        > timezone: Mengambil timezone spreadsheet dari properties dengan caching.
@@ -297,17 +298,17 @@
        > toGridRange: Mengonversi sheet name + range menjadi objek GridRange menggunakan editRange().toGrid().
        > setHeaderRow: Menyimpan nomor header row untuk sheet pertama yang terseleksi ke cache.
 
-     - Storage: Wrapper class GAS PropertiesService.Properties dengan auto JSON serialize deserialize untuk get set add remove operasi penyimpanan.
+     - Storage: Wrapper class GAS PropertiesService.Properties dengan auto JSON serialize deserialize untuk get set #add remove operasi penyimpanan.
        > initStorage: Factory function untuk menginisialisasi dan mengambil instans dari class Storage (GAS PropertiesService).
-       > get: Membaca satu atau banyak key dari storage, auto JSON.parse dan return sebagai MLObject.
+       > get: Membaca satu atau banyak key dari storage, auto JSON.parse dan return sebagai KObject.
        > set: Menyimpan satu atau banyak key-value ke storage dengan auto JSON.stringify, mendukung input object/array.
-       > add: Menambahkan value ke data existing — push ke array, spread ke object, atau wrap baru jika belum ada.
+       > #add: Menambahkan value ke data existing — push ke array, spread ke object, atau wrap baru jika belum ada.
        > remove: Menghapus satu atau banyak key dari storage via deleteProperty.
 
-     - MLDate: (TBD)
+     - KDate: (TBD)
        > initDate: (TBD)
 
-     - MLString: (TBD)
+     - KString: (TBD)
        > initString: (TBD)
 
  */
