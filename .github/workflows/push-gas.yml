@@ -1,9 +1,9 @@
 name: Push to Google Apps Script
 
-# Builds dist/ (bun run build: kompact-auto + j-kompact, laid out like master-library),
+# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR, laid out like master-library),
 # pushes it to the Apps Script project with clasp and creates a version,
 # so the projects that use it as a library can pick it.
-# j-kompact is checked out next to this repository (../j-kompact), like on the computer that develops it.
+# j-kompact is the version installed from JSR (package.json); the build downloads its raw TypeScript.
 # Secrets:
 # - GAS_SCRIPT_ID: the script ID of the Apps Script project.
 # - CLASPRC_JSON: the content of ~/.clasprc.json after `clasp login` (clasp 3.x).
@@ -32,26 +32,14 @@ env:
 jobs:
   push:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: kompact-auto
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: kompact-auto
-
-      - uses: actions/checkout@v4
-        with:
-          repository: jund-fauz/j-kompact
-          path: j-kompact
 
       - uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: |
-          bun install --frozen-lockfile
-          cd ../j-kompact && bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Type check
         run: bun run typecheck
@@ -88,7 +76,7 @@ jobs:
           found=0
           for file in "Z Internal "*.js; do
             [ -e "$file" ] || continue
-            cp "$file" "$GITHUB_WORKSPACE/kompact-auto/dist/"
+            cp "$file" "$GITHUB_WORKSPACE/dist/"
             found=1
           done
           if [ "$found" = 0 ]; then
@@ -98,15 +86,14 @@ jobs:
       - name: Push to Google Apps Script
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
-        working-directory: kompact-auto/dist
+        working-directory: dist
         run: |
           printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
           $CLASP push --force
 
-      # Library users pick a version: every push creates one, named after both commits
+      # Library users pick a version: every push creates one, named after this commit and the j-kompact version
       - name: Create a version
-        working-directory: kompact-auto/dist
+        working-directory: dist
         run: |
-          jkompact=$(node -p "require('../../j-kompact/package.json').version")
-          jkompactSha=$(git -C ../../j-kompact rev-parse --short=7 HEAD)
-          $CLASP create-version "kompact-auto ${GITHUB_SHA::7} + j-kompact v$jkompact ($jkompactSha)"
+          jkompact=$(node -p "require('../node_modules/@jund-fauz/j-kompact/package.json').version")
+          $CLASP create-version "kompact-auto ${GITHUB_SHA::7} + j-kompact v$jkompact"
