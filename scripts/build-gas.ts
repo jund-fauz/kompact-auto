@@ -2,7 +2,9 @@
  * Builds kompact-auto into one folder of Apps Script files, laid out like master-library
  * (`JS-Array.js`, `DS-Range.js`, `Z Type.js`, ...): bun run build  →  dist/
  *
- * 1. j-kompact (../j-kompact/src) and the `.ts` files of src/ are built with j-kompact's `buildGas()`
+ * 1. j-kompact comes from JSR: the raw TypeScript of the installed version (src/ and scripts/) is downloaded
+ *    from jsr.io into .j-kompact/<version>/ (checksums checked, kept as a cache). Its src/ and the `.ts` files
+ *    of our src/ are built with its `buildGas()`
  *    (ts-to-jsdoc, JSDoc in the master-library style, ES2020, ESLint).
  * 2. Every j-kompact file goes into the master-library file that holds its functions (`FILE_OF`);
  *    a kompact-auto file of the same name is appended after it (e.g. `JS-String.js`, `Z Type.js`).
@@ -15,11 +17,13 @@
  *    which Apps Script rejects or silently overrides.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
-import { buildGas } from '../../j-kompact/scripts/build-gas.ts'
-import jKompact from '../../j-kompact/package.json' with { type: 'json' }
+import { createHash } from 'node:crypto'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const jKompactDir = resolve(import.meta.dir, '../../j-kompact'),
+const jKompactVersion: string = JSON.parse(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
+  jKompactDir = await downloadJKompact(jKompactVersion),
+  { buildGas } = await import(pathToFileURL(resolve(jKompactDir, 'scripts/build-gas.ts')).href),
   outDir = 'dist',
   partsDir = 'dist.parts',
   // j-kompact file -> master-library file
@@ -44,7 +48,54 @@ const jKompactDir = resolve(import.meta.dir, '../../j-kompact'),
   },
   // Exported by a kompact-auto file, but not visible to the projects that use the library (like master-library)
   KEEP_CONST = ['CacheType'],
-  header = `// Built from kompact-auto (src/) and j-kompact v${jKompact.version}: edit the source, not this file.`
+  header = `// Built from kompact-auto (src/) and j-kompact v${jKompactVersion}: edit the source, not this file.`
+
+/**
+ * Downloads the raw TypeScript (src/ and scripts/) of a j-kompact version from JSR into .j-kompact/<version>/,
+ * checking every file against the sha256 of the JSR manifest, with the `npm:name@range` imports of JSR back to `name`.
+ * Files already there (and unchanged) are kept.
+ * Inside this repository, so the bare imports of its build script (eslint, ...) resolve from our node_modules.
+ *
+ * @return The folder of that version
+ */
+async function downloadJKompact(version: string): Promise<string> {
+  const base = `https://jsr.io/@jund-fauz/j-kompact/${version}`,
+    dir = join('.j-kompact', version),
+    response = await fetch(`${base}_meta.json`)
+  if (!response.ok)
+    throw Error(`j-kompact ${version} not found on JSR (${response.status})`)
+  const { manifest } = await response.json() as { manifest: Record<string, { checksum: string }> },
+    sha256 = (data: Uint8Array) => `sha256-${createHash('sha256').update(data).digest('hex')}`,
+    files = Object.entries(manifest).filter(([path]) => /^\/(src|scripts)\//.test(path))
+  if (!files.some(([path]) => path === '/scripts/build-gas.ts'))
+    throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 1.0.0 or later)`)
+  // JSR serves the imports of npm packages as `npm:name@range`, which Bun does not read: they go back to `name`.
+  // The checksum of every written file is kept in .checksums.json, to know which files are already there.
+  const unNpm = (code: string) => code.replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
+    checksumsFile = join(dir, '.checksums.json'),
+    written: Record<string, string> = existsSync(checksumsFile) ? JSON.parse(readFileSync(checksumsFile, 'utf8')) : {}
+  let downloaded = 0
+  for (const [path, { checksum }] of files) {
+    const file = join(dir, path)
+    if (existsSync(file) && written[path] === sha256(readFileSync(file)))
+      continue
+    const fileResponse = await fetch(base + path)
+    if (!fileResponse.ok)
+      throw Error(`Cannot download ${base + path} (${fileResponse.status})`)
+    const data = new Uint8Array(await fileResponse.arrayBuffer())
+    if (sha256(data) !== checksum)
+      throw Error(`Checksum mismatch for ${base + path}`)
+    const code = new TextEncoder().encode(unNpm(new TextDecoder().decode(data)))
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, code)
+    written[path] = sha256(code)
+    downloaded++
+  }
+  writeFileSync(checksumsFile, JSON.stringify(written, null, 2))
+  if (downloaded)
+    console.log(`Downloaded ${downloaded} file(s) of j-kompact ${version} from JSR into ${dir}/`)
+  return dir
+}
 
 /**
  * The top-level declarations of a built file.
@@ -90,8 +141,8 @@ rmSync(outDir, { recursive: true, force: true })
 rmSync(partsDir, { recursive: true, force: true })
 
 // 1. Build both sources
-const jKompactFiles = await buildGas({ srcDir: join(jKompactDir, 'src'), outDir: join(partsDir, 'j-kompact'), header: '' }),
-  ownFiles = await buildGas({ srcDir: 'src', outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
+const jKompactFiles: string[] = await buildGas({ srcDir: join(jKompactDir, 'src'), outDir: join(partsDir, 'j-kompact'), header: '' }),
+  ownFiles: string[] = await buildGas({ srcDir: 'src', outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
 const read = (part: string, file: string) => readFileSync(join(partsDir, part, file), 'utf8').replace(/^\n/, '')
 
 const unmapped = jKompactFiles.filter(file => !FILE_OF[file])
