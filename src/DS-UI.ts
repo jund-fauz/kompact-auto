@@ -1,4 +1,4 @@
-import { initString, isObject } from '@jund-fauz/j-kompact'
+import { initString, isObject, localize } from '@jund-fauz/j-kompact'
 import { ButtonSet, ui } from './Z Type.ts'
 
 export function toast(...params: Array<string | number>) {
@@ -16,7 +16,7 @@ export function show(template: GoogleAppsScript.HTML.HtmlTemplate, data: any, op
   // noinspection JSUndefinedPropertyAssignment
   template.isPrintMode = isPrint
   const htmlOutput = template.evaluate().setWidth(width).setHeight(height)
-  ui().showModalDialog(htmlOutput, isPrint ? "Proses Cetak Berjalan..." : title)
+  ui().showModalDialog(htmlOutput, isPrint ? localize({ id: "Proses Cetak Berjalan...", en: "Printing..." }) : title)
 }
 
 export function templating(template: GoogleAppsScript.HTML.HtmlTemplate, data: any = null): GoogleAppsScript.HTML.HtmlOutput {

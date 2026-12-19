@@ -1,4 +1,4 @@
-import { subtract } from '@jund-fauz/j-kompact'
+import { subtract, localize } from '@jund-fauz/j-kompact'
 import { getColumnLetter, getColumnNum } from './DS-Column.ts'
 import { Regex } from './Z Type.ts'
 
@@ -66,7 +66,7 @@ export class DSRange {
    */
   toGrid(sheetId: number | null): GridRange {
     if (sheetId === null)
-      throw Error('Anda lupa mencantumkan sheet id')
+      throw Error(localize({ id: 'Anda lupa mencantumkan sheet id', en: 'You forgot to give the sheet id' }))
     const cols = this.column({ withLastColumn: true }),
       rows = this.row({ withLastRow: true }),
       gridRange: GridRange = { sheetId }
