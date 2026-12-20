@@ -1,6 +1,6 @@
 # kompact-auto
 
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-library-4285F4?logo=googleappsscript&logoColor=white)](#instalasi)
 
 [English](README.md) | Bahasa Indonesia
@@ -104,4 +104,4 @@ Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact vers
 
 ## Pengembangan dengan bantuan AI
 
-Library ini dikembangkan dengan bantuan AI (untuk test, dokumentasi, dan sebagian perbaikan bug). Semua perubahan ditinjau dan dikelola oleh penulisnya, dan library ini dirilis dengan lisensi [MIT](LICENSE).
+Library ini dikembangkan dengan bantuan AI (untuk test, dokumentasi, dan sebagian perbaikan bug). Semua perubahan ditinjau dan dikelola oleh penulisnya, dan library ini dirilis dengan lisensi [MPL-2.0](LICENSE).
