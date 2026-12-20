@@ -91,9 +91,18 @@ jobs:
           printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
           $CLASP push --force
 
-      # Library users pick a version: every push creates one, named after this commit and the j-kompact version
+      # Library users pick a version. It is named after the "version" of package.json (`v1.5.0`),
+      # and created only once per version: a push without a new version only updates the code (HEAD).
       - name: Create a version
         working-directory: dist
         run: |
-          jkompact=$(node -p "require('../node_modules/@jund-fauz/j-kompact/package.json').version")
-          $CLASP create-version "kompact-auto ${GITHUB_SHA::7} + j-kompact v$jkompact"
+          version=$(node -p "require('../package.json').version || ''")
+          if [ -z "$version" ]; then
+            echo "::notice::No version in package.json: the code is pushed, no version is created"
+            exit 0
+          fi
+          if $CLASP list-versions | grep -qE "^[0-9]+ - v$version\$"; then
+            echo "::notice::v$version already exists: the code is pushed, no version is created"
+            exit 0
+          fi
+          $CLASP create-version "v$version"
