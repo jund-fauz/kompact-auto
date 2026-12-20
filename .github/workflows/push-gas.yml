@@ -1,0 +1,108 @@
+name: Push to Google Apps Script
+
+# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR),
+# pushes it to the Apps Script project with clasp and creates a version,
+# so the projects that use it as a library can pick it.
+# j-kompact is the version installed from JSR (package.json); the build downloads its raw TypeScript.
+# Secrets:
+# - GAS_SCRIPT_ID: the script ID of the Apps Script project.
+# - CLASPRC_JSON: the content of ~/.clasprc.json after `clasp login` (clasp 3.x).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'appsscript.json'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig*.json'
+      - '.github/workflows/push-gas.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: push-gas
+  cancel-in-progress: false
+
+env:
+  CLASP: bunx @google/clasp@3.4.1
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type check
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test
+
+      - name: Build for Google Apps Script
+        run: bun run build
+
+      - name: Write clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "Missing secret CLASPRC_JSON"
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+
+      # The private files (Z Internal *.js) are not in git: keep the ones of the Apps Script project
+      - name: Keep the private files of the Apps Script project
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          if [ -z "$GAS_SCRIPT_ID" ]; then
+            echo "Missing secret GAS_SCRIPT_ID"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/gas-pull"
+          cd "$RUNNER_TEMP/gas-pull"
+          printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
+          $CLASP pull
+          found=0
+          for file in "Z Internal "*.js; do
+            [ -e "$file" ] || continue
+            cp "$file" "$GITHUB_WORKSPACE/dist/"
+            found=1
+          done
+          if [ "$found" = 0 ]; then
+            echo "::warning::No Z Internal *.js file in the Apps Script project"
+          fi
+
+      - name: Push to Google Apps Script
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        working-directory: dist
+        run: |
+          printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
+          $CLASP push --force
+
+      # Library users pick a version. It is named after the "version" of package.json (`v1.5.0`),
+      # and created only once per version: a push without a new version only updates the code (HEAD).
+      - name: Create a version
+        working-directory: dist
+        run: |
+          version=$(node -p "require('../package.json').version || ''")
+          if [ -z "$version" ]; then
+            echo "::notice::No version in package.json: the code is pushed, no version is created"
+            exit 0
+          fi
+          if $CLASP list-versions | grep -qE "^[0-9]+ - v$version\$"; then
+            echo "::notice::v$version already exists: the code is pushed, no version is created"
+            exit 0
+          fi
+          $CLASP create-version "v$version"
