@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "lib": ["ESNext"],
+    "lib": ["ES2025"],
     "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
