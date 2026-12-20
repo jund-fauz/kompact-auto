@@ -71,8 +71,6 @@ The prefix of a file name tells its platform.
 | `T-Connection` | `test`: checks that the library is connected |
 | `Z Type` | Constants: request types, Sheets API options, filter conditions, `Regex`, ... |
 
-`A-Docs.js` holds the writing conventions of the library.
-
 ## Reporting issues
 
 Found a bug, have an idea, or spotted a mistake in the docs? [Open an issue](https://github.com/jund-fauz/kompact-auto/issues/new).
