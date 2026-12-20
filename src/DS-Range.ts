@@ -1,8 +1,7 @@
 import { subtract, localize } from '@jund-fauz/j-kompact'
 import { getColumnLetter, getColumnNum } from './DS-Column.ts'
 import { Regex } from './Z Type.ts'
-
-export type GridRange = GoogleAppsScript.Sheets.Schema.GridRange
+import type { GridRange } from './DS-Range.types.ts'
 
 export class DSRange {
   a1N: string
