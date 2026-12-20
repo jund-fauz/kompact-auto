@@ -19,7 +19,7 @@ Kompact Auto is a meticulously organized GAS library designed to accelerate deve
 
 ## 🏷️ Versions
 
-The `v1.*` versions were internal and were never released publicly. `v2.0.0` is the first public release: the library is rebuilt on TypeScript and uses [j-kompact](https://jsr.io/@jund-fauz/j-kompact) for its JavaScript utilities. Versions follow [Semantic Versioning](https://semver.org).
+The `v0.*` and `v1.*` versions were private and were never released publicly (the versions before `v1.0.0` count as `v0.*`). `v2.0.0` is the first public release: the library is rebuilt on TypeScript and uses [j-kompact](https://jsr.io/@jund-fauz/j-kompact) for its JavaScript utilities. Versions follow [Semantic Versioning](https://semver.org).
 
 ## 🏗️ Architecture
 
