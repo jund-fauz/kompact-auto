@@ -50,7 +50,7 @@ function main() {
 }
 ```
 
-A library only exposes its top-level functions and `var`s, not its classes: use the `init*` and `create*` functions (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), not the classes (`MASTER.KArray.init(...)` does not work).
+An Apps Script library only exposes its top-level functions and `var`s, not its classes: use the `init*` and `create*` functions (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), not the classes (`MASTER.KArray.init(...)` does not work).
 
 The project must use the **V8 runtime**. The library uses the advanced services **Drive** (v3) and **Sheets** (v4); `appsscript.json` of the build turns them on.
 
