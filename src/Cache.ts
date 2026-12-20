@@ -1,9 +1,5 @@
 import { parse, toString } from '@jund-fauz/j-kompact'
-
-/**
- * The cache of the running script (also kept in the script cache): headers, folder ids, file ids and sheet ids.
- */
-export type GlobalCache = Record<string, Record<string, any>>
+import type { GlobalCache } from './Cache.types.ts'
 
 export function getGlobalCache(): GlobalCache {
   if ((globalThis as any)._appCache) return (globalThis as any)._appCache
