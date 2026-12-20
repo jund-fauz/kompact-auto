@@ -2,7 +2,7 @@
   "name": "kompact-auto",
   "version": "2.0.0",
   "author": "Jundi",
-  "license": "MPL-2.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
