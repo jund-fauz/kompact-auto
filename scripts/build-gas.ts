@@ -11,6 +11,7 @@
  * 3. A name declared by both:
  *    - a class (`KString`): j-kompact's one is renamed (`JKompactKString`), kompact-auto's one extends it;
  *    - a function (`initString`): j-kompact's one is dropped, so the whole library uses kompact-auto's one.
+ *    A `<name>.types.ts` file of src/ (type declarations only) goes into `<name>.js`, before its code.
  * 4. The `.js` files of src/ that are not converted yet are copied as they are, and so are
  *    `appsscript.json` and, when they exist locally, the private `Z Internal *.js` files (not in git).
  * 5. The build fails when a top-level `class`, `const`, `let` or `function` is declared twice,
@@ -235,12 +236,14 @@ for (const file of jKompactFiles) {
     code = dropFunction(code, name)
   add(FILE_OF[file]!, code)
 }
-for (const file of ownFiles) {
+// A `<name>.types.ts` file (type declarations only) goes into `<name>.js`, before its code
+const isTypes = (file: string) => file.endsWith('.types.js')
+for (const file of [...ownFiles.filter(isTypes), ...ownFiles.filter(file => !isTypes(file))]) {
   let code = read('kompact-auto', file)
   const aliases = importAliases(readFileSync(join('src', file.replace(/\.js$/, '.ts')), 'utf8'), renamed)
   for (const [alias, name] of Object.entries(aliases))
     code = code.replace(new RegExp(`\\b${alias}\\b`, 'g'), name)
-  add(file, code)
+  add(file.replace(/\.types\.js$/, '.js'), code)
 }
 
 mkdirSync(outDir, { recursive: true })
