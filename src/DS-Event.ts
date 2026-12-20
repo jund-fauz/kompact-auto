@@ -1,13 +1,6 @@
 import { log } from '@jund-fauz/j-kompact'
 import { getColumnLetter } from './DS-Column.ts'
-
-export type Event = {
-  range: GoogleAppsScript.Spreadsheet.Range
-  source: GoogleAppsScript.Spreadsheet.Spreadsheet
-  value: any
-  oldValue: any
-  user: GoogleAppsScript.Base.User
-}
+import type { Event } from './DS-Event.types.ts'
 
 export function getEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): Record<string, any> {
   const { columnInLetter = false } = options,

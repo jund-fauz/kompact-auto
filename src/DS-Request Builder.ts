@@ -9,7 +9,7 @@ import { getColumnLetter, getColumnNum } from './DS-Column.ts'
 import { DSFormula, formula } from './DS-Formula.ts'
 import { BaseTypedPayload, buildPayload, fields, type ProtectedRangePayload } from './DS-Payload.ts'
 import { editRange, toA1Notation } from './DS-Range.ts'
-import { me } from './DS-Session.ts'
+import { me, activeSpreadsheetId } from './DS-Session.ts'
 import { getFileIdByName } from './F-Drive.ts'
 import { syncRoles } from './F-Permission.ts'
 import { initString, type KString } from './JS-String.ts'
@@ -20,61 +20,10 @@ import {
   PasteNoBorders, PasteNormal, PasteValues, Protection, Range, RangeAndSheet, Raw, Regex, Right, Row, Sheet,
   Spreadsheet, Text, Update, UserEntered, Vertical
 } from './Z Type.ts'
-
-// Defined in Z Internal Email.js (private, not in git)
-declare function ct(who: any): any
-// Not defined anywhere: kept as it is (only reached when spreadsheetId is empty)
-declare const ss: any
-
-export type GridRange = GoogleAppsScript.Sheets.Schema.GridRange
-export type RangeOptions = {
-  endColumn?: string | number,
-  endRow?: number,
-  untilLastRow?: boolean,
-  isLastHeader?: boolean,
-  rowCount?: number,
-  columnCount?: number,
-  headerRow?: number,
-  headerOrder?: number
-}
-export type ColumnType = string | number | string[] | number[]
-export type SingleRawRange = [number, ColumnType, RangeOptions?] | string
-export type RawRange = SingleRawRange | SingleRawRange[]
-export type PasteType = typeof PasteNormal | typeof PasteValues | typeof PasteFormula | typeof PasteFormat | typeof PasteDataValidation | typeof PasteConditionalFormatting | typeof PasteNoBorders
-export type ValueRenderOption = typeof AsFormatted | typeof AsUnformatted | typeof AsFormula
-export type Stack = typeof Horizontal | typeof Vertical
-export type HorizontalAlignment = typeof Left | typeof Center | typeof Right
-export type SheetType = string | number | string[] | number[] | KArray<string | number>
-export type ValuesOption = {
-  isAll?: boolean,
-  notFiltered?: boolean,
-  filterViewName?: string,
-  withRows?: boolean,
-  dateFormat?: string,
-  stack?: Stack,
-  vro?: ValueRenderOption,
-  fillEmpty?: boolean,
-  assignKeyWith?: typeof Sheet | typeof Header | typeof Range | typeof RangeAndSheet,
-  sheet?: SheetType
-}
-export type SpreadsheetManipulationOptions = {
-  requests?: KArray<any>,
-  valueRequests?: KArray<any>,
-  customRequests?: any,
-  except?: SheetType,
-  batch?: number,
-  withoutRetry?: boolean,
-  afterRun?: Function,
-  withLog?: boolean,
-  headerRow?: Record<string, number> | KObject<number>
-}
-export type ProcessRangeOptions = { except?: SheetType | null, includeInvalid?: boolean, sheet?: SheetType, withoutSheet?: boolean }
-export type FindOptions = {
-  matchEntire?: boolean,
-  matchCase?: boolean,
-  regex?: boolean,
-  includeFormula?: boolean
-}
+import type { GridRange } from './DS-Range.types.ts'
+import type {
+  RangeOptions, ColumnType, SingleRawRange, RawRange, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions
+} from './DS-Request Builder.types.ts'
 
 export class SpreadsheetManipulation {
   requests: KArray<any>
@@ -115,7 +64,7 @@ export class SpreadsheetManipulation {
     this.emptyValueRequests = initArray([])
     this.customRequests = customRequests ?? {}
     this.responses = []
-    this.spreadsheet = spreadsheetIdOrTitle ?? SpreadsheetApp.getActiveSpreadsheet().getId()
+    this.spreadsheet = spreadsheetIdOrTitle ?? activeSpreadsheetId()
     this.spreadsheetId = this.spreadsheet.includes(' ') ? getFileIdByName(this.spreadsheet) as string : this.spreadsheet
     this.batch = batch
     this.withoutRetry = withoutRetry
@@ -1376,7 +1325,7 @@ export class SpreadsheetManipulation {
     return this
   }
 
-  rangeProtection(description: string, action: typeof Get|typeof Add|typeof Update|typeof Delete, options: {editors?: string[]|number[]} = {}): SpreadsheetManipulation|KArray<GoogleAppsScript.Sheets.Schema.ProtectedRange> {
+  rangeProtection(description: string, action: typeof Get|typeof Add|typeof Update|typeof Delete, options: {editors?: string[]} = {}): SpreadsheetManipulation|KArray<GoogleAppsScript.Sheets.Schema.ProtectedRange> {
     let {editors = []}: any = options,
       baseField: ProtectedRangePayload = fields().sheets().protectedRange().id().description(),
       getField = () => {
@@ -1400,7 +1349,6 @@ export class SpreadsheetManipulation {
           return result
         }),
       getEditors = (protEditors: any) => {
-        editors = editors.map((email: any) => typeof email === 'number' ? ct(email) : email)
         switch (action) {
           case Add:
             return protEditors.concat(editors)
@@ -1594,7 +1542,7 @@ export class SpreadsheetManipulation {
             // Siapkan request secara paralel
             const sourceIds = Array.from(sources)
             const requests = sourceIds.map(id => ({
-              url: `https://docs.google.com/spreadsheets/d/${this.spreadsheetId || ss.getId()}/externaldata/addimportrangepermissions?donorDocId=${id}`,
+              url: `https://docs.google.com/spreadsheets/d/${this.spreadsheetId || activeSpreadsheetId()}/externaldata/addimportrangepermissions?donorDocId=${id}`,
               method: 'post',
               headers: {Authorization: `Bearer ${token}`},
               muteHttpExceptions: true
