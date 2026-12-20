@@ -1,5 +1,7 @@
 # 🤖 Kompact Auto
 
+English | [Bahasa Indonesia](README.id.md)
+
 A comprehensive Google Apps Script (GAS) utility library providing a robust collection of reusable functions for automating Google Sheets, Drive operations, and common JavaScript patterns. Built with strict naming conventions and modular architecture for enterprise-grade automation.
 
 **Repository:** [github.com/jund-fauz/kompact-auto](https://github.com/jund-fauz/kompact-auto)
