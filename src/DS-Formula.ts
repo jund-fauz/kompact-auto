@@ -19,7 +19,7 @@ export class DSFormula {
   }
 
   build() {
-    // Like master-library: the global toString() without a value
+    // The global toString() without a value
     return toString(undefined)
   }
 
