@@ -71,8 +71,6 @@ Prefix nama file menunjukkan platformnya.
 | `T-Connection` | `test`: mengecek library sudah tersambung |
 | `Z Type` | Konstanta: tipe request, opsi Sheets API, kondisi filter, `Regex`, ... |
 
-`A-Docs.js` berisi konvensi penulisan library ini.
-
 ## Melaporkan masalah
 
 Menemukan bug, punya ide, atau melihat kesalahan di dokumentasi? [Buka issue](https://github.com/jund-fauz/kompact-auto/issues/new).
