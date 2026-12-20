@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "lib": ["ES2022"],
-    "target": "es2022",
+    "lib": ["ESNext"],
+    "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
     "moduleResolution": "bundler",
