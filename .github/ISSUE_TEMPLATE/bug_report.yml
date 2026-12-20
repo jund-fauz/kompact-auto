@@ -1,0 +1,87 @@
+name: Bug report
+description: Report a problem with kompact-auto
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug! Please fill in the details below — the
+        version, setup, and logs make a huge difference for triage.
+
+        ⚠️ **This issue is public.** Do not include script IDs, email addresses,
+        file IDs, or other private data, and do not report security vulnerabilities here.
+  - type: checkboxes
+    attributes:
+      label: Pre-flight
+      options:
+        - label: I searched existing issues and this isn't a duplicate
+          required: true
+        - label: I'm on the latest version (or noted my version below)
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: kompact-auto version
+      description: e.g. v2.0.0 (the library version in your project) or a commit SHA
+      placeholder: "v2.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Setup
+      options:
+        - Used as an Apps Script library (e.g. MASTER)
+        - Build output pushed into my own project
+        - Building from source (bun run build)
+        - Other (describe below)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Google Sheets (ranges, columns, batch requests)
+        - Google Drive (files, permissions)
+        - Script storage / cache
+        - UI (dialogs, toast)
+        - JavaScript utilities (from j-kompact)
+        - Build / deployment
+        - Other (describe below)
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, including a minimal script that calls the library.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Apps Script execution log or build output (redact IDs, emails & secrets).
+      render: shell
+  - type: textarea
+    id: context
+    attributes:
+      label: Environment / additional context
+      description: Trigger type, container (Sheets, standalone, web app), OS and Bun version for build issues.
