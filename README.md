@@ -15,14 +15,31 @@ The `v0.*` and `v1.*` versions were private and were never released publicly (th
 
 ## Installation
 
-1. In your Apps Script project, click `+` next to **Libraries** in the editor.
-2. Paste the script ID:
+There is no public Apps Script project of kompact-auto yet: build it and put it in your own Apps Script project.
 
-   ```
-   1PVBNwZcg2GcKBJefV8OW1Ej-GyfkjpHpmVksmKEhKy7gW2sLBAJlIbpE
+1. Install [Bun](https://bun.sh), then build the library:
+
+   ```bash
+   git clone https://github.com/jund-fauz/kompact-auto.git
+   cd kompact-auto
+   bun install
+   bun run build      # creates dist/*.js and dist/appsscript.json
    ```
 
-3. Click **Look up**, choose a version and set an identifier, e.g. `MASTER`.
+2. Create a new project on [script.google.com](https://script.google.com) (**New project**), name it e.g. `kompact-auto`, and copy its script ID from **Project Settings**.
+3. Push the build to that project with [clasp](https://github.com/google/clasp). Turn on the Apps Script API first at [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
+
+   ```bash
+   bunx @google/clasp login
+   cd dist
+   echo '{"scriptId":"<your script ID>","rootDir":"."}' > .clasp.json
+   bunx @google/clasp push --force
+   ```
+
+4. In that project, click **Deploy → New deployment**, choose the type **Library** and deploy: this creates a version that other projects can pick.
+5. In the Apps Script project that uses the library, click `+` next to **Libraries** in the editor, paste the script ID of step 2, click **Look up**, choose the version and set an identifier, e.g. `MASTER`.
+
+To update, pull the repository, run `bun run build` and `clasp push --force` again, then create a new version.
 
 ```js
 function main() {
@@ -35,7 +52,7 @@ function main() {
 
 A library only exposes its top-level functions and `var`s, not its classes: use the `init*` and `create*` functions (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), not the classes (`MASTER.KArray.init(...)` does not work).
 
-The project must use the **V8 runtime**. The library uses the advanced services **Drive** (v3) and **Sheets** (v4).
+The project must use the **V8 runtime**. The library uses the advanced services **Drive** (v3) and **Sheets** (v4); `appsscript.json` of the build turns them on.
 
 ## Files
 

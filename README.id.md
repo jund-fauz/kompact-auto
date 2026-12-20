@@ -15,14 +15,31 @@ Versi `v0.*` dan `v1.*` bersifat privat dan tidak pernah dirilis secara publik (
 
 ## Instalasi
 
-1. Di project Apps Script-mu, klik `+` di samping **Libraries** pada editor.
-2. Tempel script ID:
+Belum ada project Apps Script kompact-auto yang publik: build sendiri lalu taruh di project Apps Script-mu.
 
-   ```
-   1PVBNwZcg2GcKBJefV8OW1Ej-GyfkjpHpmVksmKEhKy7gW2sLBAJlIbpE
+1. Pasang [Bun](https://bun.sh), lalu build library-nya:
+
+   ```bash
+   git clone https://github.com/jund-fauz/kompact-auto.git
+   cd kompact-auto
+   bun install
+   bun run build      # membuat dist/*.js dan dist/appsscript.json
    ```
 
-3. Klik **Look up**, pilih versi, lalu isi identifier, mis. `MASTER`.
+2. Buat project baru di [script.google.com](https://script.google.com) (**New project**), beri nama mis. `kompact-auto`, lalu salin script ID-nya dari **Project Settings**.
+3. Push hasil build ke project itu dengan [clasp](https://github.com/google/clasp). Aktifkan dulu Apps Script API di [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
+
+   ```bash
+   bunx @google/clasp login
+   cd dist
+   echo '{"scriptId":"<script ID-mu>","rootDir":"."}' > .clasp.json
+   bunx @google/clasp push --force
+   ```
+
+4. Di project itu, klik **Deploy → New deployment**, pilih tipe **Library**, lalu deploy: ini membuat versi yang bisa dipilih project lain.
+5. Di project Apps Script yang memakai library ini, klik `+` di samping **Libraries** pada editor, tempel script ID dari langkah 2, klik **Look up**, pilih versinya, lalu isi identifier, mis. `MASTER`.
+
+Untuk update, pull repository-nya, jalankan lagi `bun run build` dan `clasp push --force`, lalu buat versi baru.
 
 ```js
 function main() {
@@ -35,7 +52,7 @@ function main() {
 
 Library hanya mengekspos function dan `var` di top-level, bukan class-nya: pakai function `init*` dan `create*` (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), bukan class-nya (`MASTER.KArray.init(...)` tidak jalan).
 
-Project harus memakai **runtime V8**. Library ini memakai advanced service **Drive** (v3) dan **Sheets** (v4).
+Project harus memakai **runtime V8**. Library ini memakai advanced service **Drive** (v3) dan **Sheets** (v4); `appsscript.json` hasil build sudah mengaktifkannya.
 
 ## File
 
