@@ -1,6 +1,6 @@
 # kompact-auto
 
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 [![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-library-4285F4?logo=googleappsscript&logoColor=white)](#installation)
 
 English | [Bahasa Indonesia](README.id.md)
@@ -104,4 +104,4 @@ The source is TypeScript in `src/`. `bun run build` downloads the source of the 
 
 ## AI-assisted development
 
-This library is developed with AI assistance (for tests, documentation and some bug fixes). All changes are reviewed and maintained by the author, and the library is released under the [MIT](LICENSE) license.
+This library is developed with AI assistance (for tests, documentation and some bug fixes). All changes are reviewed and maintained by the author, and the library is released under the [MPL-2.0](LICENSE) license.
