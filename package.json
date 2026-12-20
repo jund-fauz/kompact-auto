@@ -1,5 +1,6 @@
 {
   "name": "kompact-auto",
+  "version": "2.0.0",
   "author": "Jundi",
   "license": "MPL-2.0",
   "private": true,
@@ -9,9 +10,15 @@
     "test": "vitest run",
     "build": "bun scripts/build-gas.ts"
   },
+  "dependencies": {
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.4.1"
+  },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/bun": "latest",
     "@types/google-apps-script": "^2.0.13",
+    "eslint": "^10.17.0",
+    "ts-to-jsdoc": "^2.4.0",
     "typescript": "^7.0.2",
     "vitest": "5.0.0-rc.2"
   }
