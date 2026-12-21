@@ -814,7 +814,7 @@ The source is TypeScript in `src/`. `bun run build` downloads the source of the 
 
 | GitHub Action | Runs |
 |---|---|
-| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project, then a version named after the `version` of `package.json`, once per version. Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets |
+| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project (no version is created: versions are made by hand). Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets |
 
 ## AI-assisted development
 

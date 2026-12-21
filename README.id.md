@@ -814,7 +814,7 @@ Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact vers
 
 | GitHub Action | Menjalankan |
 |---|---|
-| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script, lalu membuat versi yang dinamai sesuai `version` di `package.json`, sekali per versi. Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`) |
+| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`) |
 
 ## Pengembangan dengan bantuan AI
 
