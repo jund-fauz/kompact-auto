@@ -22,14 +22,15 @@ import {
 } from './Z Type.ts'
 import type { GridRange } from './DS-Range.types.ts'
 import type {
-  RangeOptions, ColumnType, SingleRawRange, RawRange, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions
+  RangeOptions, ColumnType, SingleRawRange, RawRange, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions,
+  CustomRequest
 } from './DS-Request Builder.types.ts'
 
 export class SpreadsheetManipulation {
-  requests: KArray<any>
-  valueRequests: KArray<any>
-  emptyValueRequests: KArray<any>
-  customRequests: any
+  requests: KArray<GoogleAppsScript.Sheets.Schema.Request>
+  valueRequests: KArray<GoogleAppsScript.Sheets.Schema.BatchUpdateValuesRequest>
+  emptyValueRequests: KArray<GoogleAppsScript.Sheets.Schema.BatchClearValuesRequest>
+  customRequests: CustomRequest
   responses: any[]
   spreadsheet: string
   spreadsheetId: string
@@ -852,10 +853,13 @@ export class SpreadsheetManipulation {
    * Mengubah lebar pixel kolom tertentu via updateDimensionProperties request.
    */
   resize(columns: ColumnType, sizeInPixel: number): SpreadsheetManipulation {
-    columns = initArray(columns).map(column => isString(column) ? getColumnNum(column) : column).unique()
+    const toProcessedColumns = initArray(columns).unique()
 
     return this.addRequests(
-      this.sheet.flatMap((sheet: any) => columns.map(column => ({
+      this.sheet.flatMap((sheet: string) => toProcessedColumns.map((column: string|number) => {
+          if (typeof column === 'string')
+              column = this.column(column, {sheet}) as number
+          return {
         updateDimensionProperties: {
           range: {
             sheetId: this.sheetId[sheet],
@@ -868,7 +872,8 @@ export class SpreadsheetManipulation {
           },
           fields: 'pixelSize'
         }
-      })))
+      }
+      }))
     )
   }
 
@@ -1463,7 +1468,7 @@ export class SpreadsheetManipulation {
   grant(range: RawRange|null = null): SpreadsheetManipulation {
     if (range)
       range = this.processRange(range)
-    this.customRequests.grant = range
+    this.customRequests.grant = range as KArray<string>
     return this
   }
 
