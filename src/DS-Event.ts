@@ -22,6 +22,6 @@ export function getEventDetail(e: Event, options: { columnInLetter?: boolean } =
 export function getRemoteEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): Record<string, any> {
   return {
     spreadsheetId: e.source.getId(),
-    ...getEventDetail(e,  options)
+    ...getEventDetail(e, options)
   }
 }
