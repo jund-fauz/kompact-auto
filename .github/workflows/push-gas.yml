@@ -1,8 +1,8 @@
 name: Push to Google Apps Script
 
-# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR),
-# pushes it to the Apps Script project with clasp and creates a version,
-# so the projects that use it as a library can pick it.
+# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR)
+# and pushes it to the Apps Script project with clasp.
+# It does not create a version: versions are made by hand.
 # j-kompact is the version installed from JSR (package.json); the build downloads its raw TypeScript.
 # Secrets:
 # - GAS_SCRIPT_ID: the script ID of the Apps Script project.
@@ -90,19 +90,3 @@ jobs:
         run: |
           printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
           $CLASP push --force
-
-      # Library users pick a version. It is named after the "version" of package.json (`v1.5.0`),
-      # and created only once per version: a push without a new version only updates the code (HEAD).
-      - name: Create a version
-        working-directory: dist
-        run: |
-          version=$(node -p "require('../package.json').version || ''")
-          if [ -z "$version" ]; then
-            echo "::notice::No version in package.json: the code is pushed, no version is created"
-            exit 0
-          fi
-          if $CLASP list-versions | grep -qE "^[0-9]+ - v$version\$"; then
-            echo "::notice::v$version already exists: the code is pushed, no version is created"
-            exit 0
-          fi
-          $CLASP create-version "v$version"
