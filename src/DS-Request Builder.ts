@@ -1690,10 +1690,13 @@ export class SpreadsheetManipulation {
     if (isTypeOf('string', ranges)) {
       if (withoutSheet) return ranges as string[]
       ranges = ranges.map((/** @param {string} range */range: any) => {
-        if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
-          const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
-          range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
-        }
+        /**
+         * TODO: Bug di dalam percabangan ranges.map
+         */
+        // if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
+        //   const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
+        //   range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
+        // }
         return range
       })
       return sheet.flatMap((sheet: any) =>
