@@ -1,13 +1,13 @@
-import { initObject, KObject } from '@jund-fauz/j-kompact'
+import { initKObject, KObject } from '@jund-fauz/j-kompact'
 
 export function buildPayload(payload: any[] | KObject<any> | BaseTypedPayload<any>): string {
   switch (true) {
     case payload instanceof BaseTypedPayload:
       if (payload._payload) {
-        payload._payload._content.set(initObject({[payload._key]: payload._content}))
+        payload._payload._content.set(initKObject({[payload._key]: payload._content}))
         return buildPayload(payload._payload)
       } else
-        return buildPayload(initObject({[payload._key]: payload._content}))
+        return buildPayload(initKObject({[payload._key]: payload._content}))
     case payload instanceof KObject:
       return payload
         .keys()
@@ -35,7 +35,7 @@ export class BaseTypedPayload<T> {
   }
 
   then(): T {
-    (this._payload as any)._content.set(initObject({[this._key]: this._content}))
+    (this._payload as any)._content.set(initKObject({[this._key]: this._content}))
     return this._payload
   }
 }
@@ -48,7 +48,7 @@ export class Payload {
 
 export class SheetPayload extends BaseTypedPayload<null> {
   constructor() {
-    super(null, 'sheets', initObject());
+    super(null, 'sheets', initKObject());
   }
 
   properties(): SheetPropertiesPayload {

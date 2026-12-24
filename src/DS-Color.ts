@@ -1,7 +1,9 @@
+import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
+
 /**
  * Mengubah warna hex menjadi warna yang didukung oleh payload Sheets API
  */
-export function toSheetsAPIColor(color: string): GoogleAppsScript.Sheets.Schema.Color {
+export function toSheetsAPIColor(color: string): SheetsV4.Color {
   if (color.includes('#'))
     color = color.replaceAll('#', '')
   if (color.length === 3)

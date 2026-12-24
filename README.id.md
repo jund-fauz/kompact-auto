@@ -5,7 +5,7 @@
 
 [English](README.md) | Bahasa Indonesia
 
-Library Google Apps Script untuk otomatisasi Google Sheets dan Google Drive: batch request Sheets API, range dan kolom, formula, file dan izin Drive, penyimpanan script, respons web app, dialog UI, dan caching. Utilitas JavaScript-nya (`initArray`, `initObject`, `initDate`, perbandingan, matematika, logging) berasal dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact).
+Library Google Apps Script untuk otomatisasi Google Sheets dan Google Drive: batch request Sheets API, range dan kolom, formula, file dan izin Drive, penyimpanan script, respons web app, dialog UI, dan caching. Utilitas JavaScript-nya (`initKArray`, `initKObject`, `initKDate`, perbandingan, matematika, logging) berasal dari [j-kompact](https://jsr.io/@jund-fauz/j-kompact).
 
 Berjalan di Google Apps Script (runtime V8) sebagai library yang kamu build sendiri lalu taruh di project Apps Script-mu: lihat [Instalasi](#instalasi).
 
@@ -116,12 +116,12 @@ Untuk update, pull repository-nya, jalankan lagi `bun run build` dan `clasp push
 function main() {
   MASTER.test()                                   // mencatat bahwa library sudah tersambung
   const fileId = MASTER.getFileIdByName('Report')
-  const names = MASTER.initArray(['Ana', 'Budi', 'Ana'], { unique: true })
+  const names = MASTER.initKArray(['Ana', 'Budi', 'Ana'], { unique: true })
   MASTER.toast(names.readableJoin())              // 'Ana dan Budi'
 }
 ```
 
-Library Apps Script hanya mengekspos function dan `var` di top-level, bukan class-nya: pakai function `init*` dan `create*` (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), bukan class-nya (`MASTER.KArray.init(...)` tidak jalan).
+Library Apps Script hanya mengekspos function dan `var` di top-level, bukan class-nya: pakai function `init*` dan `create*` (`MASTER.initKArray(...)`, `MASTER.createRequest(...)`), bukan class-nya (`MASTER.KArray.init(...)` tidak jalan).
 
 Project harus memakai **runtime V8**. Library ini memakai advanced service **Drive** (v3) dan **Sheets** (v4); `appsscript.json` hasil build sudah mengaktifkannya.
 
@@ -318,7 +318,7 @@ Object `formula()` (`DSFormula`) di dalam `values` diganti hasil method `build()
 |---|---|
 | `empty(ranges, options = {})` | Mengantrekan pengosongan value range itu (`Values.batchClear()`, formatnya tetap). Opsi: `sheet` (default sheet terpilih); `except` (default `null`; nama sheet yang dilewati); `includeInvalid` (default `false`; `true` tetap menyertakan range yang dilewati); `withoutSheet` (default `false`; `true` mengirim range tanpa nama sheet) |
 | `append(range, values, options = {})` | **Langsung jalan** dan tidak mengembalikan apa-apa. Menambahkan array 2D `values` setelah tabel range pertama yang sudah diproses (`Values.append()`). Opsi: `isRaw` (default `false`; `true` mengirim value sebagai `RAW`, kalau tidak `USER_ENTERED`); `overwrite` (default `false`; `true` menimpa baris setelah tabel (`OVERWRITE`), kalau tidak menyisipkan baris (`INSERT_ROWS`)); `sheet`, `except`, `includeInvalid`, `withoutSheet` (seperti di `empty()`) |
-| `updateDate(date)` | Mengantrekan `date.year` di baris 1 dan `date.month` di baris 2 pada **kolom terakhir** setiap sheet terpilih. `date` berupa `KDate` (`MASTER.initDate()`) |
+| `updateDate(date)` | Mengantrekan `date.year` di baris 1 dan `date.month` di baris 2 pada **kolom terakhir** setiap sheet terpilih. `date` berupa `KDate` (`MASTER.initKDate()`) |
 | `inputAsRaw()` | Value di `run()` dikirim sebagai `RAW` (tidak diproses Sheets: `'=A1'` tetap teks), bukan `USER_ENTERED`. Mengembalikan object-nya |
 | `moveFocus(to)` | Memilih range `to` (diproses pada sheet aktif) di sheet aktif. Mengembalikan object-nya |
 
@@ -373,7 +373,7 @@ MASTER.buildPayload(fields)                       // 'sheets(protectedRanges(pro
 MASTER.createRequest(null, MASTER.All).get({ fields }) // get() menyusunnya sendiri
 
 MASTER.buildPayload(['properties.title', 'namedRanges']) // 'properties.title,namedRanges'
-MASTER.buildPayload(MASTER.initObject({ sheets: MASTER.initObject({ properties: ['title', 'sheetId'] }) }))
+MASTER.buildPayload(MASTER.initKObject({ sheets: MASTER.initKObject({ properties: ['title', 'sheetId'] }) }))
                                                   // 'sheets(properties(title,sheetId))'
 ```
 
@@ -504,7 +504,7 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 | Member | Hasil |
 |---|---|
 | `payload` | Formula tanpa `=` (properti) |
-| `date(...data)` | `DSFormula` **baru** dengan payload `DATE(year, month, date)` (bulan mulai dari 1), dari tanggal yang dibaca dengan `initDate(...data)` milik j-kompact dalam zona waktu script. `data` berupa salah satu dari: tanpa argumen (hari ini); `year, month, date?` (bulan mulai dari 1, berupa angka, string angka, atau nama bulan seperti `'JULI'` / `'JUL'`; hari yang tidak diisi jadi `1`); satu angka (**timestamp** dalam milidetik, bukan tahun); string tanggal (`new Date(string)`); `Date` atau `KDate`; atau object `{ year, month, date }`, yang `year` (default: tahun sekarang), `month` (default: bulan sekarang; mulai dari 1, angka atau nama bulan), dan `date` (default: tanggal hari ini) masing-masing boleh tidak diisi. `DSFormula` yang dipanggil tidak berubah |
+| `date(...data)` | `DSFormula` **baru** dengan payload `DATE(year, month, date)` (bulan mulai dari 1), dari tanggal yang dibaca dengan `initKDate(...data)` milik j-kompact dalam zona waktu script. `data` berupa salah satu dari: tanpa argumen (hari ini); `year, month, date?` (bulan mulai dari 1, berupa angka, string angka, atau nama bulan seperti `'JULI'` / `'JUL'`; hari yang tidak diisi jadi `1`); satu angka (**timestamp** dalam milidetik, bukan tahun); string tanggal (`new Date(string)`); `Date` atau `KDate`; atau object `{ year, month, date }`, yang `year` (default: tahun sekarang), `month` (default: bulan sekarang; mulai dari 1, angka atau nama bulan), dan `date` (default: tanggal hari ini) masing-masing boleh tidak diisi. `DSFormula` yang dipanggil tidak berubah |
 | `set(newPayload)` | `DSFormula` **baru** dengan payload `newPayload` (ditulis tanpa `=`). `DSFormula` yang dipanggil tidak berubah |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. Payload kosong menghasilkan `'='` |
 | `build()` | Memanggil `toString(undefined)` global milik j-kompact (`JSON.stringify(undefined)`), jadi selalu mengembalikan `undefined`; formulanya tidak dipakai. Pakai `toString()` untuk mendapatkan formula |
@@ -647,7 +647,7 @@ storage.get('lastRow', 'owner')       // KObject { lastRow: 120, owner: 'ana@exa
 storage.get('missing')                // null
 storage.add('tags', 'c')              // tags: ['a', 'b', 'c']
 storage.add('config', { mode: 'daily' }, { defaultWrapAs: MASTER.object }) // config: { config: { mode: 'daily' } }
-storage.set(MASTER.initObject({ a: 1, b: 2 }))   // a: 1, b: 2
+storage.set(MASTER.initKObject({ a: 1, b: 2 }))   // a: 1, b: 2
 storage.delete('owner', ['tags'])
 storage.deleteAll()
 ```
@@ -657,7 +657,7 @@ storage.deleteAll()
 | `storage` | Store `Properties` yang diberikan ke `initStorage()` |
 | `localData` | `undefined` sampai `get()` dipanggil dengan beberapa key, lalu berisi `KObject` yang dikembalikan `get()` itu. `set()` (dan karena itu `add()`) juga menulis ke situ dengan `localData.set(keys, values)` (aturan `KObject.set()` di j-kompact); `delete()` dan `deleteAll()` tidak mengubahnya |
 | `get(...keys)` | Membaca properti, satu per satu atau dalam array (array bersarang diratakan; string tidak dipecah). Setiap nilai dibaca dengan `JSON.parse`: key yang tidak ada menghasilkan `null`, dan nilai yang bukan JSON valid (misalnya ditulis manual tanpa tanda kutip) menghasilkan error `SyntaxError`. Satu key: nilainya, dengan object biasa jadi `KObject` dan array jadi `KArray`; selain itu apa adanya. Beberapa key: `KObject` key → nilai, dengan nilai yang tetap berupa object dan array biasa; `KObject` ini juga disimpan di `localData` |
-| `set(keys, values = null)` | Menyimpan nilai dengan `JSON.stringify`, lalu mengembalikan `Storage`. `keys` bisa berupa: satu key dengan nilainya (`set('lastRow', 120)`; tanpa nilai yang disimpan `null`); array key dengan array nilai dengan urutan yang sama (`set(['a', 'b'], [1, 2])`), yang menghasilkan error `Panjang keys dan values tidak sama.` (`keys and values do not have the same length.`) kalau panjangnya berbeda; atau `KObject` (setiap entry disimpan). Object biasa menghasilkan error `TypeError` (`keys.forEach is not a function`): bungkus dulu dengan `MASTER.initObject()`. Array key tanpa nilai menyimpan setiap key dengan indeksnya (`set(['a', 'b'])` menyimpan `a = 0` dan `b = 1`). String key tidak dipecah. Kalau `localData` ada, `localData.set(keys, values)` dipanggil lebih dulu |
+| `set(keys, values = null)` | Menyimpan nilai dengan `JSON.stringify`, lalu mengembalikan `Storage`. `keys` bisa berupa: satu key dengan nilainya (`set('lastRow', 120)`; tanpa nilai yang disimpan `null`); array key dengan array nilai dengan urutan yang sama (`set(['a', 'b'], [1, 2])`), yang menghasilkan error `Panjang keys dan values tidak sama.` (`keys and values do not have the same length.`) kalau panjangnya berbeda; atau `KObject` (setiap entry disimpan). Object biasa menghasilkan error `TypeError` (`keys.forEach is not a function`): bungkus dulu dengan `MASTER.initKObject()`. Array key tanpa nilai menyimpan setiap key dengan indeksnya (`set(['a', 'b'])` menyimpan `a = 0` dan `b = 1`). String key tidak dipecah. Kalau `localData` ada, `localData.set(keys, values)` dipanggil lebih dulu |
 | `add(keys, values, options = {})` | Menambah nilai ke yang sudah tersimpan, lalu menyimpan semuanya dengan `set()` dan mengembalikan `Storage`. `keys`: satu key, string key yang dipisah `', '` (`'a, b'`), atau array. `values`: satu nilai per key, dengan urutan yang sama; string atau nilai yang bukan array dimasukkan ke array dulu, jadi untuk satu key `add('tags', 'c')` sama dengan `add('tags', ['c'])`, dan array sebagai satu nilai ditulis `add('tags', [['c', 'd']])`. Opsi `defaultWrapAs` (default `null`; `MASTER.object` atau `MASTER.array`). Untuk setiap key: kalau hanya **satu** key dan nilai tersimpannya array, nilainya di-push ke array itu (`[1]` + `2` → `[1, 2]`; `[['x']]` mem-push `['x']` sebagai satu item). Selain itu nilai tersimpan diganti: dengan nilai baru, atau dengan `{ [key]: value }` kalau `defaultWrapAs: object`. Karena nilai disimpan lewat `KObject.set()`, nilai berupa array hanya disimpan item **pertamanya**: `defaultWrapAs: array` menyimpan nilainya sendiri, dan `add('n', [[1, 2]])` pada key yang bukan array menyimpan `1`. Dengan beberapa key, array dan object yang tersimpan juga diganti, bukan ditambah. Dengan satu key yang nilai tersimpannya object, object itu dipakai sebagai daftar nilai saat ini: key-nya disimpan dengan nilai baru (tidak digabung) dan setiap key di object tersimpan itu juga disimpan sebagai properti tersendiri |
 | `delete(...keys)` | Menghapus properti, satu per satu atau dalam array (array bersarang diratakan). Mengembalikan `Storage` |
 | `deleteAll()` | Menghapus semua properti di store. Mengembalikan `Storage` |
@@ -685,7 +685,7 @@ MASTER.resetCache()       // getFileIdByName('Sales 2026') berikutnya bertanya l
 
 ## j-kompact
 
-File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
+File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initKArray`, `initKObject`, `initKDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initKArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
 
 kompact-auto mengubah satu hal: `initString()` mengembalikan `KString` milik kompact-auto, yang punya semua method `KString` j-kompact ditambah `searchFile()`:
 

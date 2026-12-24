@@ -1,5 +1,5 @@
 import {
-  between, containOneOf, formatDate, initArray, initDate, initObject, isAllArray, isArray, isDate, isEmpty, isObject,
+  between, containOneOf, formatDate, initKArray, initKDate, initKObject, isAllArray, isArray, isDate, isEmpty, isObject,
   isString, isTypeOf, iterate, KArray, type KDate, KObject, lazyWrap, log, match, max, merge, Monthly, notSameWith,
   localize, Or, parse, repeat, retry, sameWith, shortMonths, sum, trim, unique, wrap
 } from '@jund-fauz/j-kompact'
@@ -20,35 +20,42 @@ import {
   PasteNoBorders, PasteNormal, PasteValues, Protection, Range, RangeAndSheet, Raw, Regex, Right, Row, Sheet,
   Spreadsheet, Text, Update, UserEntered, Vertical
 } from './Z Type.ts'
+import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 import type { GridRange } from './DS-Range.types.ts'
 import type {
-  RangeOptions, ColumnType, SingleRawRange, RawRange, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions,
-  CustomRequest
+  RangeOptions, ColumnType, SingleRange, RangeType, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions,
+  CustomRequest,
+  SingleSheetType,
+  ColumnOptions,
+  HeaderOptions,
+  SingleColumnType,
+  RawRange,
+  RawRangeWithSheet
 } from './DS-Request Builder.types.ts'
 
 export class SpreadsheetManipulation {
-  requests: KArray<GoogleAppsScript.Sheets.Schema.Request>
-  valueRequests: KArray<GoogleAppsScript.Sheets.Schema.BatchUpdateValuesRequest>
-  emptyValueRequests: KArray<GoogleAppsScript.Sheets.Schema.BatchClearValuesRequest>
+  requests: KArray<SheetsV4.Request>
+  valueRequests: KArray<SheetsV4.ValueRange>
+  emptyValueRequests: KArray<string>
   customRequests: CustomRequest
-  responses: any[]
+  responses: SheetsV4.Response[]
   spreadsheet: string
   spreadsheetId: string
   batch: number
   withoutRetry: boolean
   withLog: boolean
   vio: string
-  headerRow: KObject<number> | any
+  headerRow: KObject<number>
   valuesOption: ValuesOption
-  cache: { activeSheet: GoogleAppsScript.Spreadsheet.Sheet, timezone: string, namedRanges: GoogleAppsScript.Sheets.Schema.NamedRange[] } | any
+  cache: { activeSheet: GoogleAppsScript.Spreadsheet.Sheet, timezone: string, namedRanges: SheetsV4.NamedRange[] } | any
   updateValueFirst: boolean
   delay: number | null
   afterRun?: Function
-  sheet: KArray<string> | any
-  sheetId: KObject<number> | any
-  deleteProtections: any
+  sheet: KArray<string>
+  sheetId: KObject<number>
+  deleteProtections?: SheetsV4.Sheet[]
 
-  constructor(spreadsheetIdOrTitle: string|null = null, sheet: SheetType|null = null, options: SpreadsheetManipulationOptions = {}) {
+  constructor(spreadsheetIdOrTitle: string | null = null, sheet: SheetType | null = null, options: SpreadsheetManipulationOptions = {}) {
     const {
       requests = null,
       valueRequests = null,
@@ -58,11 +65,11 @@ export class SpreadsheetManipulation {
       withoutRetry = false,
       afterRun = null,
       withLog = true,
-      headerRow = initObject()
+      headerRow = initKObject()
     } = options
-    this.requests = initArray(requests ?? [])
-    this.valueRequests = initArray(valueRequests ?? [])
-    this.emptyValueRequests = initArray([])
+    this.requests = initKArray(requests ?? [])
+    this.valueRequests = initKArray(valueRequests ?? [])
+    this.emptyValueRequests = initKArray([])
     this.customRequests = customRequests ?? {}
     this.responses = []
     this.spreadsheet = spreadsheetIdOrTitle ?? activeSpreadsheetId()
@@ -71,11 +78,13 @@ export class SpreadsheetManipulation {
     this.withoutRetry = withoutRetry
     this.withLog = withLog
     this.vio = UserEntered
-    this.headerRow = headerRow instanceof KObject ? headerRow : initObject(headerRow)
+    this.headerRow = headerRow instanceof KObject ? headerRow : initKObject(headerRow)
     this.valuesOption = {}
     this.cache = {}
     this.updateValueFirst = false
     this.delay = null
+    this.sheet = initKArray()
+    this.sheetId = initKObject()
     if (afterRun)
       this.afterRun = afterRun
     if (!this.spreadsheetId)
@@ -90,36 +99,36 @@ export class SpreadsheetManipulation {
     log(localize({ id: 'Menuju sheet', en: 'Going to sheet' }), sheet)
     let cache: KObject<any> = getGlobalCache()[CacheType.SheetIds][this.spreadsheetId]
     if (!cache) {
-      const sp: GoogleAppsScript.Sheets.Schema.Sheet[] = retry(() => this.get({fields: 'sheets.properties(sheetId,title)'}).sheets, {withReturnValue: true}),
-        result: {[keys: string]: number} = {}
-      sp.forEach((sheet: any) => result[sheet.properties.title] = sheet.properties.sheetId)
+      const sp: SheetsV4.Sheet[] = retry(() => this.get({ fields: 'sheets.properties(sheetId,title)' }).sheets, { withReturnValue: true }),
+        result: { [keys: string]: number } = {}
+      sp.forEach((sheet: SheetsV4.Sheet) => result[sheet.properties!.title!] = sheet.properties!.sheetId!)
       addToGlobalCache(CacheType.SheetIds, this.spreadsheetId, result)
-      cache = initObject({...result})
+      cache = initKObject({ ...result })
     } else
-      cache = initObject({...cache})
+      cache = initKObject({ ...cache })
 
     switch (sheet) {
       case DailyHelper:
-        this.sheet = initArray(iterate(i => `H${i}`, {until: 31}))
+        this.sheet = initKArray(iterate(i => `H${i}`, { until: 31 }) as string[])
         break
       case Daily:
-        this.sheet = initArray(iterate(i => `${i}`, {until: 31}))
+        this.sheet = initKArray(iterate(i => `${i}`, { until: 31 }) as string[])
         break
       case Monthly:
         this.sheet = shortMonths
         break
       case Active:
-        this.sheet = initArray(this.selectedSheet().getName())
+        this.sheet = initKArray(this.selectedSheet().getName())
         break
       case All:
         this.sheet = cache.keys()
         break
       default:
-        this.sheet = initArray(sheet).castToString().unique()
+        this.sheet = initKArray(sheet).castToString().unique()
     }
 
     if (!this.sheetId) {
-      this.sheetId = initObject(cache)
+      this.sheetId = initKObject(cache)
       if (this.withLog)
         log(this.sheetId)
     }
@@ -130,7 +139,7 @@ export class SpreadsheetManipulation {
     })
 
     if (except) {
-      except = initArray(except)
+      except = initKArray(except)
       this.sheet.change((sheet: any) => !(except as any).includes(sheet))
       cache.delete(except as any)
     }
@@ -173,8 +182,8 @@ export class SpreadsheetManipulation {
   /**
    * Mengembalikan objek detail cell aktif tunggal (sheet, range, column, row, value).
    */
-  selectedItem(options: {columnInNumber?: boolean} = {}): any {
-    const {columnInNumber = false} = options,
+  selectedItem(options: { columnInNumber?: boolean } = {}): any {
+    const { columnInNumber = false } = options,
       activeSheet = this.selectedSheet(),
       cell = activeSheet.getActiveCell()
 
@@ -192,41 +201,41 @@ export class SpreadsheetManipulation {
   /**
    * Wrapper Sheets.Spreadsheets.get dengan parameter fields dan ranges, mendukung opsi sheet filter.
    */
-  get(optionParams: {ranges?: RawRange, sheet?: SheetType|null, fields?: string|BaseTypedPayload<any>} = {}): GoogleAppsScript.Sheets.Schema.Spreadsheet | any {
-    const {ranges = null, sheet = this.sheet, ...options}: any = optionParams
+  get(optionParams: { ranges?: RangeType, sheet?: SheetType | null, fields?: string | BaseTypedPayload<any> } = {}): SheetsV4.Spreadsheet {
+    const { ranges = null, sheet = this.sheet, ...options }: any = optionParams
     if (!options.fields && !ranges)
       log(localize({ id: '⚠️WARNING! Ini akan me-load semua data spreadsheet!', en: '⚠️WARNING! This will load all the data of the spreadsheet!' }))
     else if (options.fields instanceof BaseTypedPayload)
       options.fields = buildPayload(options.fields)
     switch (true) {
       case !!ranges:
-        options.ranges = this.processRange(ranges, {sheet})
+        options.ranges = this.processRange(ranges, { sheet })
         break
       case !!sheet:
         options.ranges = lazyWrap(sheet).map(String)
         break
     }
-    const result = spreadsheet.get(this.spreadsheetId, options)
+    const result = spreadsheet.get(this.spreadsheetId, options) as SheetsV4.Spreadsheet
     if (result.sheets)
-      result.sheets = initArray(result.sheets)
+      result.sheets = initKArray(result.sheets)
     if (result.namedRanges)
-      result.namedRanges = initArray(result.namedRanges)
+      result.namedRanges = initKArray(result.namedRanges)
     return result
   }
 
-  getVisibleRows(options: {sheet?: SheetType, range?: RawRange, addition?: number} = {}): [number, number][] {
-    const {sheet = this.sheet, range = null, addition = 0} = options,
-      parameter: any = {fields: 'sheets.data.rowMetadata.hiddenByFilter', sheet}
+  getVisibleRows(options: { sheet?: SheetType, range?: RangeType, addition?: number } = {}): [number, number][] {
+    const { sheet = this.sheet, range = null, addition = 0 } = options,
+      parameter: any = { fields: 'sheets.data.rowMetadata.hiddenByFilter', sheet }
     if (range)
       parameter.range = range
     const gridData = this
-        .get(parameter)
-        .sheets[0]
-        .data[0],
-      rowMetadata = gridData.rowMetadata || [],
-      visibleRows = [];
+      .get(parameter)
+      .sheets?.[0]
+      .data?.[0],
+      rowMetadata = gridData?.rowMetadata || [],
+      visibleRows = []
     let lastRow = 0
-    rowMetadata.forEach((metadata: any, index: any) => {
+    rowMetadata.forEach((metadata: SheetsV4.DimensionProperties, index: number) => {
       if (metadata?.hiddenByFilter === true) {
         if (!lastRow)
           lastRow = index + addition + 1
@@ -243,51 +252,51 @@ export class SpreadsheetManipulation {
   /**
    * Mengambil baris header dari sheet dengan caching global, mengembalikan KArray dengan unshift placeholder.
    */
-  headers(options: {headerRow?: number, unshiftCounts?: number, sheet?: string} = {}): KArray<string> {
+  headers(options: HeaderOptions = {}): KArray<string> {
     const {
-        unshiftCounts = 1,
-        sheet = this.sheet[0],
-        headerRow = this.headerRow[sheet] ?? 1
-      } = options,
+      unshiftCounts = 1,
+      sheet = this.sheet[0],
+      headerRow = this.headerRow[sheet.toString()] ?? 1
+    } = options,
       cacheKey = `${this.spreadsheetId}_${sheet}_${headerRow}`,
       cache = getGlobalCache()
     if (!cache.headers[cacheKey])
       addToGlobalCache(
         CacheType.Header,
         cacheKey,
-        this.values(`${headerRow}:${headerRow}`, {fillEmpty: false, sheet})
+        this.values(`${headerRow}:${headerRow}`, { fillEmpty: false, sheet })
       )
     const headers = [...cache.headers[cacheKey]],
-      unshiftArr = Array.from({length: unshiftCounts}, () => '')
+      unshiftArr = Array.from({ length: unshiftCounts }, () => '')
     headers.unshift(...unshiftArr)
     return KArray.init(headers)
   }
 
-  namedRanges(): GoogleAppsScript.Sheets.Schema.NamedRange[] {
+  namedRanges(): SheetsV4.NamedRange[] {
     if (!this.cache.namedRanges)
-      this.cache.namedRanges = this.get({fields: 'namedRanges'}).namedRanges
+      this.cache.namedRanges = this.get({ fields: 'namedRanges' }).namedRanges
     return this.cache.namedRanges
   }
 
   /**
    * Resolver nama kolom ke nomor/huruf kolom berdasarkan header row, mendukung multi-kolom dan prefix.
    */
-  column(columnName: string|string[], options: { headerRow?: number, isLastHeader?: boolean, lastHeaders?: string|string[], isLetter?: boolean, unshiftCounts?: number, assignKeyWith?: typeof Sheet|typeof Header|typeof Range|typeof RangeAndSheet, withHeader?: boolean, prefix?: string, lastHeaderPrefix?: string, sheet?: string, headerOrder?: number } = {}): string|string[]|number|number[]|KObject<any> {
+  column(columnName: string | string[], options: ColumnOptions = {}): string | string[] | number | number[] | KObject<any> {
     const {
-        isLastHeader = false,
-        isLetter = false,
-        unshiftCounts = 1,
-        withHeader = false,
-        prefix = '',
-        lastHeaderPrefix = '',
-        sheet = this.sheet[0],
-        headerRow = this.headerRow[sheet] ?? 1,
-        headerOrder = 1
-      } = options,
-      headers = this.headers({headerRow, sheet, unshiftCounts}),
+      isLastHeader = false,
+      isLetter = false,
+      unshiftCounts = 1,
+      withHeader = false,
+      prefix = '',
+      lastHeaderPrefix = '',
+      sheet = this.sheet[0],
+      headerRow = this.headerRow[sheet.toString()] ?? 1,
+      headerOrder = 1
+    } = options,
+      headers = this.headers({ headerRow, sheet, unshiftCounts }),
       cols: any = []
     columnName = lazyWrap(columnName)
-    let {lastHeaders = null}: any = options,
+    let { lastHeaders = null }: any = options,
       result: any = {}
     const process = (column: any, isLastHeader: any) => {
       const colNum = isLastHeader ? headers.lastIndexOf(column) : headers.findIndexInOrder(column, headerOrder)
@@ -311,7 +320,7 @@ export class SpreadsheetManipulation {
     if (!withHeader)
       result = cols.length >= 2 ? cols : cols[0]
     else
-      result = initObject(result)
+      result = initKObject(result)
     if (this.withLog)
       log('\nHeader:', headers, '\nCols:', cols, '\nResult:', result instanceof KObject ? result.entries() : result)
     return result
@@ -320,16 +329,16 @@ export class SpreadsheetManipulation {
   /**
    * Mengambil jumlah maksimum baris atau kolom dari grid properties sheet dengan caching.
    */
-  max(type: typeof Column|typeof Row, options: {isLetter?: boolean, sheet?: SheetType} = {}): number|string {
-    const {isLetter = false, sheet = this.sheet[0]} = options,
+  max(type: typeof Column | typeof Row, options: { isLetter?: boolean, sheet?: SingleSheetType } = {}): number | string {
+    const { isLetter = false, sheet = this.sheet[0] } = options,
       key = `max_${type}`
     switch (type) {
       case Column:
         if (!this.cache[key])
           this.cache[key] = this.get({
             fields: 'sheets(properties(title,gridProperties(columnCount)))'
-          }).sheets.mapToObject((sheet: any) => ({[sheet.properties.title]: sheet.properties.gridProperties.columnCount}))
-        let column = this.cache[key][sheet]
+          }).sheets?.asKArray<SheetsV4.Sheet>()?.mapToObject((sheet) => ({ [sheet.properties!.title!]: sheet.properties!.gridProperties!.columnCount }))
+        let column = this.cache[key][sheet.toString()]
         if (isLetter)
           column = getColumnLetter(column)
         return column
@@ -337,8 +346,8 @@ export class SpreadsheetManipulation {
         if (!this.cache[key])
           this.cache[key] = this.get({
             fields: 'sheets(properties(title,gridProperties(rowCount)))'
-          }).sheets.mapToObject((sheet: any) => ({[sheet.properties.title]: sheet.properties.gridProperties.rowCount}))
-        return this.cache[key][sheet]
+          }).sheets?.asKArray<SheetsV4.Sheet>()?.mapToObject((sheet) => ({ [sheet.properties!.title!]: sheet.properties!.gridProperties!.rowCount }))
+        return this.cache[key][sheet.toString()]
     }
   }
 
@@ -347,19 +356,19 @@ export class SpreadsheetManipulation {
    */
   timezone(): string {
     if (!this.cache.timezone)
-      this.cache.timezone = this.get({sheet: null, fields: 'properties.timeZone'}).properties.timeZone
+      this.cache.timezone = this.get({ sheet: null, fields: 'properties.timeZone' }).properties?.timeZone
     return this.cache.timezone
   }
 
   /**
    * Mengambil satu nilai tunggal dari range menggunakan Sheets.Values.get, return undefined jika kosong.
    */
-  value(ranges: RawRange, options: {vro?: ValueRenderOption, sheet?: string}|any = {}): undefined|any {
-    const {vro = AsFormatted, sheet = this.sheet[0], ...optionsForAPI} = options
-    ranges = this.processRange(ranges, {includeInvalid: true, sheet})[0]
-    if (ranges.endsWith('#SKIP#'))
+  value(ranges: RangeType, options: { vro?: ValueRenderOption, sheet?: string } | any = {}): undefined | any {
+    const { vro = AsFormatted, sheet = this.sheet[0], ...optionsForAPI } = options,
+      processedRange = this.processRange(ranges, { includeInvalid: true, sheet })[0] as string
+    if (processedRange.endsWith('#SKIP#'))
       return undefined
-    let values = spreadsheet.Values.get(this.spreadsheetId, ranges, {...optionsForAPI, valueRenderOption: vro}).values
+    let values = spreadsheet.Values.get(this.spreadsheetId, processedRange, { ...optionsForAPI, valueRenderOption: vro }).values
     if (values)
       values = values.flat(2)
     return !values?.length ? undefined : trim(values[0])
@@ -368,22 +377,22 @@ export class SpreadsheetManipulation {
   /**
    * Mengambil data multi-range dengan batchGet, mendukung stack Horizontal/Vertical, filter, dateFormat, withHeader, dan notFiltered.
    */
-  values<T>(ranges: RawRange, options: ValuesOption = {}): KArray<T>|KArray<T[]>|KObject<KArray<T>> {
+  values<T>(ranges: RangeType, options: ValuesOption = {}): KArray<T> | KArray<T[]> | KObject<KArray<T>> {
     ranges = lazyWrap(ranges)
     if (!ranges.some(isArray) && !isTypeOf('string', ranges))
-      ranges = wrap(ranges)
+      ranges = wrap(ranges) as KArray<SingleRange>
     const {
-        isAll = false,
-        notFiltered = false,
-        filterViewName = null,
-        withRows = false,
-        dateFormat = '',
-        stack = Horizontal,
-        vro = AsFormatted,
-        fillEmpty = true,
-        assignKeyWith = null,
-        ...rest
-      } = isEmpty(options) ? this.valuesOption : options,
+      isAll = false,
+      notFiltered = false,
+      filterViewName = null,
+      withRows = false,
+      dateFormat = '',
+      stack = Horizontal,
+      vro = AsFormatted,
+      fillEmpty = true,
+      assignKeyWith = null,
+      ...rest
+    } = isEmpty(options) ? this.valuesOption : options,
       /**
        * @template T
        * @param {T[][]} vals
@@ -398,24 +407,24 @@ export class SpreadsheetManipulation {
     let headerRow = this.headerRow[this.sheet[0]] ?? 1,
       columns = [],
       sampleRange = '',
-      keys = initArray(),
-      {sheet = this.sheet, ...optionsForAPI} = rest
+      keys = initKArray(),
+      { sheet = this.sheet, ...optionsForAPI } = rest
     if (ranges.every(isArray))
       headerRow = unique(ranges.map((range: any) => range.at(-1)?.headerRow ?? 1))[0] ?? 1
     if (ranges.every(range => typeof range !== 'string' || !range.includes('!')))
-      ranges = this.processRange(ranges, {sheet})
+      ranges = this.processRange(ranges, { sheet }) as KArray<string>
     // MailApp.sendEmail({ to: 'bintangmasuli@gmail.com', subject: 'debugging ru lm', htmlBody: ranges.join('<br>') })
     if (notFiltered || assignKeyWith === Header) {
       sampleRange = ranges[0] as string
       sheet = sampleRange.split('!')[0]
     }
     if (filterViewName || assignKeyWith === Header)
-      columns = ranges.map((range: any) => editRange(range).column({withLastColumn: true}))
-    let values: any = initArray(spreadsheet.Values.batchGet(this.spreadsheetId, {
+      columns = ranges.map((range: any) => editRange(range).column({ withLastColumn: true }))
+    let values: any = initKArray(spreadsheet.Values.batchGet(this.spreadsheetId, {
       ranges, ...optionsForAPI,
       valueRenderOption: vro
-    }).valueRanges.map((result: any, index: any) => {
-      let vals = initArray(result.values || [])
+    }).valueRanges?.map((result: any, index: any) => {
+      let vals = initKArray(result.values || [])
       const rowCount = editRange(ranges[index] as string).rowCount()
       if (assignKeyWith && assignKeyWith !== Header) {
         switch (assignKeyWith) {
@@ -437,12 +446,12 @@ export class SpreadsheetManipulation {
     if (assignKeyWith === Header || (isAll && stack === Horizontal))
       widths = ranges.map((range: any) => editRange(range).columnCount())
     if (assignKeyWith === Header) {
-      const headers = this.headers({sheet, headerRow, unshiftCounts: 0})
+      const headers = this.headers({ sheet: sheet as string, headerRow, unshiftCounts: 0 })
       combinedHeaders = stack === Horizontal
         ? ranges.flatMap((range, no) => {
           const startCol = editRange(range as string).column() || 1,
             sliced = headers.cut(startCol, startCol + widths[no])
-          return Array.from({length: widths[no]}, (_, i) => sliced[i] || '')
+          return Array.from({ length: widths[no] }, (_, i) => sliced[i] || '')
         })
         : headers.cut(columns[0][0], columns.at(-1)[1])
     }
@@ -470,7 +479,7 @@ export class SpreadsheetManipulation {
           })
           values = newValues
         } else
-          values = KArray.from({length: values.map((block: any) => block.length).max()}, (_, row) => values.map((block: any) => (block[row] || [])).lazyFlat())
+          values = KArray.from({ length: values.map((block: any) => block.length).max() }, (_, row) => values.map((block: any) => (block[row] || [])).lazyFlat())
       else {
         values = values.flat(1)
         if (fillEmpty)
@@ -478,7 +487,7 @@ export class SpreadsheetManipulation {
         values = values.flat(1)
       }
     if (notFiltered) {
-      let rangeRows = editRange(sampleRange).row({withLastRow: true}),
+      let rangeRows = editRange(sampleRange).row({ withLastRow: true }),
         rows = [],
         firstRow = 0,
         currentRow = 0
@@ -493,24 +502,28 @@ export class SpreadsheetManipulation {
           firstRow = currentRow
       }
       if (filterViewName) {
-        const specsMap: KObject<any> = initObject({})
+        const specsMap: KObject<SheetsV4.FilterCriteria> = initKObject({})
         // noinspection JSUnresolvedReference
-        const metadatas: any = {},
-          filterSpecs: {[key: string]: any} = this.get({ranges: sampleRange, fields: 'sheets(filterViews)', sheet}).sheets[0].filterViews
-            .find((fV: any) => fV.title === filterViewName)
+        const metadatas: Record<string, SheetsV4.RowData[]> = {},
+          filterSpecs: SheetsV4.FilterSpec[] = this
+            .get({ ranges: sampleRange, fields: 'sheets(filterViews)', sheet })
+            .sheets
+            ?.[0]
+            .filterViews
+            ?.find(filterView => filterView.title === filterViewName)
             ?.filterSpecs || []
-        filterSpecs.forEach((spec: any) => {
-          specsMap[spec.columnIndex] = spec.filterCriteria
+        filterSpecs.forEach((spec: SheetsV4.FilterSpec) => {
+          specsMap[spec.columnIndex!] = spec.filterCriteria
           if (this.withLog)
-            log('Hidden Values:', spec.filterCriteria.hiddenValues, '\nVisible Background Color:', spec.filterCriteria.visibleBackgroundColor)
+            log('Hidden Values:', spec.filterCriteria!.hiddenValues, '\nVisible Background Color:', spec.filterCriteria!.visibleBackgroundColor)
         })
-        if (filterSpecs.some((filter: any) => filter.filterCriteria?.visibleBackgroundColor)) {
+        if (filterSpecs.some((filter: SheetsV4.FilterSpec) => filter.filterCriteria?.visibleBackgroundColor)) {
           const columnWithBgColor = specsMap.keys().filter(key => specsMap[key].visibleBackgroundColor),
             bgColorData = this.get({
-              ranges: columnWithBgColor.map(key => [rangeRows[0], Number(key) + 1, {endRow: rangeRows[1]}]) as any,
+              ranges: columnWithBgColor.map(key => [rangeRows[0], Number(key) + 1, { endRow: rangeRows[1] }]) as any,
               fields: 'sheets(data(rowData(values(effectiveFormat(backgroundColor)))))',
               sheet
-            }).sheets[0].data
+            }).sheets![0].data!
           columnWithBgColor.forEach((columnIndex, realIndex) => {
             metadatas[columnIndex] = bgColorData[realIndex]?.rowData || []
           })
@@ -519,11 +532,11 @@ export class SpreadsheetManipulation {
           let isHidden = false
           for (const columnIndex in specsMap) {
             const realIndex = (columnIndex as any) - columns[0][0] + 1,
-              {hiddenValues, visibleBackgroundColor} = specsMap[columnIndex]
+              { hiddenValues, visibleBackgroundColor } = specsMap[columnIndex]
             // noinspection JSDeprecatedSymbols
             if (
               containOneOf(String(rowData[realIndex] || ''), hiddenValues)
-              || (visibleBackgroundColor && !sameWith(metadatas?.[columnIndex]?.[row]?.values[0]?.effectiveFormat?.backgroundColor, visibleBackgroundColor, {withLog: this.withLog}))
+              || (visibleBackgroundColor && !sameWith(metadatas?.[columnIndex]?.[row]?.values![0]?.effectiveFormat?.backgroundColor, visibleBackgroundColor, { withLog: this.withLog }))
             )
               isHidden = true
           }
@@ -532,15 +545,15 @@ export class SpreadsheetManipulation {
           return !isHidden
         })
       } else {
-        let rowMetadata: any = []
+        let rowMetadata: SheetsV4.DimensionProperties[] = []
         try {
           const sheetsData = this.get({
             ranges,
             fields: 'sheets(data(rowMetadata(hiddenByFilter)))',
             sheet
-          }).sheets[0].data
+          }).sheets![0].data!
           rowMetadata = isAll && stack === Vertical
-            ? sheetsData.map((data: any) => data.rowMetadata || []).flat(1)
+            ? sheetsData.map((data: SheetsV4.GridData) => data.rowMetadata || []).flat(1)
             : sheetsData[0].rowMetadata || []
           values.change((_: any, index: any) => {
             const isNotHidden = !rowMetadata?.[index]?.hiddenByFilter
@@ -554,12 +567,12 @@ export class SpreadsheetManipulation {
       }
       if (withRows) {
         if (firstRow) rows.push([firstRow, currentRow])
-        values = {values, rows}
+        values = { values, rows }
       }
     }
     if (values && dateFormat) {
       let currentValues = values?.rows ? values.values : values
-      const formattingFunc = (cell: any) => isDate(cell) ? initDate(cell).format(dateFormat) : cell,
+      const formattingFunc = (cell: any) => isDate(cell) ? initKDate(cell).format(dateFormat) : cell,
         /** Untuk memangkas looping, baris 1 digunakan sebagai sample */
         dateColumns = isAll && currentValues[0].search((value: any) => isDate(value))
 
@@ -605,11 +618,11 @@ export class SpreadsheetManipulation {
    * Menduplikasi sheet pertama yang terseleksi ke sheet baru dengan nama baru.
    */
   duplicateSheet(newName: string): SpreadsheetManipulation {
-    const {sheetId} = spreadsheet.Sheets.copyTo({destinationSpreadsheetId: this.spreadsheetId}, this.spreadsheetId, this.sheetId[this.sheet[0]]),
+    const { sheetId } = spreadsheet.Sheets.copyTo({ destinationSpreadsheetId: this.spreadsheetId }, this.spreadsheetId, this.sheetId[this.sheet[0]]),
       cache = getGlobalCache()[CacheType.SheetIds][this.spreadsheetId]
     if (cache)
       cache[newName] = sheetId
-    this.sheet = initArray(newName).castToString()
+    this.sheet = initKArray(newName).castToString()
     this.sheetId.set(newName, sheetId)
     return this.renameSheet(newName)
   }
@@ -637,9 +650,9 @@ export class SpreadsheetManipulation {
    * Memindahkan fokus cursor aktif ke range A1N target pada sheet aktif.
    * @param to A1Notation
    */
-  moveFocus(to: RawRange): SpreadsheetManipulation {
+  moveFocus(to: RangeType): SpreadsheetManipulation {
     this.selectedSheet().setActiveRange(
-      this.selectedSheet().getRange(this.processRange(to, {sheet: this.selectedSheet().getName()})[0])
+      this.selectedSheet().getRange(this.processRange(to, { sheet: this.selectedSheet().getName() })[0])
     )
     return this
   }
@@ -647,7 +660,7 @@ export class SpreadsheetManipulation {
   /**
    * Mencari baris/kolom yang mengandung searchValues menggunakan createTextFinder pada range tertentu.
    */
-  search(startRowOrRow: number|string, startColumnOrColumn: string|number, searchValues: string|string[], type: typeof Column|typeof Row, options: {defaultValue?: number} & RangeOptions & FindOptions & {sheet?: string} = {}): number {
+  search(startRowOrRow: number | string, startColumnOrColumn: string | number, searchValues: string | string[], type: typeof Column | typeof Row, options: { defaultValue?: number } & RangeOptions & FindOptions & { sheet?: string } = {}): number {
     let {
       sheet = this.sheet[0],
       headerRow = this.headerRow[sheet] ?? 1,
@@ -658,7 +671,7 @@ export class SpreadsheetManipulation {
       includeFormula = false,
       ...optionsForRange
     }: any = options
-    optionsForRange = {...optionsForRange, headerRow}
+    optionsForRange = { ...optionsForRange, headerRow }
     if (this.withLog)
       log(headerRow)
     switch (type) {
@@ -674,7 +687,7 @@ export class SpreadsheetManipulation {
     const range = SpreadsheetApp
       .openById(this.spreadsheetId)
       .getSheetByName(sheet)!
-      .getRange(this.processRange([startRowOrRow, startColumnOrColumn, optionsForRange], {sheet})[0].split('!')[1])
+      .getRange(this.processRange([startRowOrRow, startColumnOrColumn, optionsForRange], { sheet })[0].split('!')[1])
     searchValues = lazyWrap(searchValues)
     let result = 0, i = 0
     while (i < searchValues.length && !result) {
@@ -727,9 +740,9 @@ export class SpreadsheetManipulation {
   /**
    * Mengubah posisi sheet sebelum sheet tertentu
    */
-  placeSheetBefore(sheet: string|number): SpreadsheetManipulation {
+  placeSheetBefore(sheet: string | number): SpreadsheetManipulation {
     return this.changeSheetPosition(
-      this.get({sheet: sheet.toString(), fields: 'sheets.properties.index'}).sheets[0].properties.index + 1
+      this.get({ sheet: sheet.toString(), fields: 'sheets.properties.index' }).sheets![0].properties!.index! + 1
     )
   }
 
@@ -737,10 +750,11 @@ export class SpreadsheetManipulation {
    * Mengatur perataan horizontal (horizontalAlignment) pada range via repeatCell request ke seluruh sheet target.
    * @return SpreadsheetManipulation
    */
-  alignHorizontal(range: RawRange, alignment: HorizontalAlignment, options: {sheet?: SheetType} = {}) {
-    const {sheet = this.sheet} = options
+  alignHorizontal(range: RangeType, alignment: HorizontalAlignment, options: { sheet?: SheetType } = {}) {
+    const { sheet = this.sheet } = options,
+      processedSheet = initKArray(sheet)
     return this.addRequests(
-      sheet.map((sheet: any) => ({
+      processedSheet.map((sheet: string) => ({
         repeatCell: {
           range: this.toGridRange(sheet, range),
           cell: {
@@ -758,7 +772,7 @@ export class SpreadsheetManipulation {
    * Menambahkan request mergeCells pada range yang diproses ke seluruh sheet target.
    * @param type MergeType
    */
-  merge(range: RawRange, type: typeof MergeAll|typeof MergeVertically|typeof MergeHorizontally = MergeAll): SpreadsheetManipulation {
+  merge(range: RangeType, type: typeof MergeAll | typeof MergeVertically | typeof MergeHorizontally = MergeAll): SpreadsheetManipulation {
     return this.addRequests(
       this.processRange(range).map(range => ({
         mergeCells: {
@@ -772,7 +786,7 @@ export class SpreadsheetManipulation {
   /**
    * Menambahkan request mergeCells pada range yang diproses ke seluruh sheet target.
    */
-  unmerge(range: RawRange): SpreadsheetManipulation {
+  unmerge(range: RangeType): SpreadsheetManipulation {
     return this.addRequests(
       this.processRange(range).map(range => ({
         unmergeCells: {
@@ -785,12 +799,13 @@ export class SpreadsheetManipulation {
   /**
    * Mengatur warna teks foreground pada range, mendukung input hex string atau objek RGB.
    */
-  setColor(range: RawRange, color: string|any, type: typeof Text|typeof Background, options: {sheet?: SheetType} = {}): SpreadsheetManipulation {
+  setColor(range: RangeType, color: string | any, type: typeof Text | typeof Background, options: { sheet?: SheetType } = {}): SpreadsheetManipulation {
     if (notSameWith(type, Text, Background)) {
       log(localize({ id: 'Tipe:', en: 'Type:' }), type, localize({ id: 'tidak valid. SKIP.', en: 'is not valid. SKIP.' }))
       return this
     }
-    const {sheet = this.sheet} = options
+    const { sheet = this.sheet } = options,
+      processedSheet = initKArray(sheet)
     if (typeof color === 'string')
       color = toSheetsAPIColor(color)
     const isColorEmpty = isEmpty(color)
@@ -825,7 +840,7 @@ export class SpreadsheetManipulation {
       }
     }
     return this.addRequests(
-      sheet.map((sheet: any) => ({
+      processedSheet.map(sheet => ({
         repeatCell: {
           range: this.toGridRange(sheet, range),
           ...buildColor()
@@ -834,17 +849,17 @@ export class SpreadsheetManipulation {
     )
   }
 
-  addConditionalFormatting(range: RawRange, type: typeof BooleanRule|typeof GradientRule, rule: GoogleAppsScript.Sheets.Schema.BooleanRule|GoogleAppsScript.Sheets.Schema.GradientRule) {
+  addConditionalFormatting(range: RangeType, type: typeof BooleanRule | typeof GradientRule, rule: SheetsV4.BooleanRule | SheetsV4.GradientRule) {
     range = this.processRange(range)
     return this.addRequests(
       range.map((range: any): any => ({
-          addConditionalFormatRule: {
-            rule: {
-              ranges: this.toGridRange((range as any).split('!')[0], range),
-              [type]: rule
-            }
+        addConditionalFormatRule: {
+          rule: {
+            ranges: this.toGridRange((range as any).split('!')[0], range),
+            [type]: rule
           }
-        })
+        }
+      })
       )
     )
   }
@@ -853,26 +868,26 @@ export class SpreadsheetManipulation {
    * Mengubah lebar pixel kolom tertentu via updateDimensionProperties request.
    */
   resize(columns: ColumnType, sizeInPixel: number): SpreadsheetManipulation {
-    const toProcessedColumns = initArray(columns).unique()
+    const toProcessedColumns = initKArray(columns).unique()
 
     return this.addRequests(
-      this.sheet.flatMap((sheet: string) => toProcessedColumns.map((column: string|number) => {
-          if (typeof column === 'string')
-              column = this.column(column, {sheet}) as number
-          return {
-        updateDimensionProperties: {
-          range: {
-            sheetId: this.sheetId[sheet],
-            dimension: 'COLUMNS',
-            startIndex: column - 1,
-            endIndex: column
-          },
-          properties: {
-            pixelSize: sizeInPixel
-          },
-          fields: 'pixelSize'
+      this.sheet.flatMap((sheet: string) => toProcessedColumns.map((column: string | number) => {
+        if (typeof column === 'string')
+          column = this.column(column, { sheet }) as number
+        return {
+          updateDimensionProperties: {
+            range: {
+              sheetId: this.sheetId[sheet],
+              dimension: 'COLUMNS' as const,
+              startIndex: column - 1,
+              endIndex: column
+            },
+            properties: {
+              pixelSize: sizeInPixel
+            },
+            fields: 'pixelSize'
+          }
         }
-      }
       }))
     )
   }
@@ -880,7 +895,7 @@ export class SpreadsheetManipulation {
   /**
    * Menambahkan request autoFill pada range untuk mengisi pola data secara otomatis.
    */
-  autoFill(range: RawRange): SpreadsheetManipulation {
+  autoFill(range: RangeType): SpreadsheetManipulation {
     return this.addRequests(this.sheet.map((sheet: any) => ({
       autoFill: {
         range: this.toGridRange(sheet, range),
@@ -892,7 +907,7 @@ export class SpreadsheetManipulation {
   /**
    * Replikasi Find & Replace (Ctrl+H) via findReplace request, mendukung regex, matchCase, matchEntire.
    */
-  replace(options: { find?: string, replace?: string, range?: RawRange, sheet?: SheetType, except?: SheetType } & FindOptions = {}): SpreadsheetManipulation {
+  replace(options: { find?: string, replace?: string, range?: RangeType, sheet?: SheetType, except?: SheetType } & FindOptions = {}): SpreadsheetManipulation {
     const {
       find = '',
       replace = '',
@@ -907,7 +922,7 @@ export class SpreadsheetManipulation {
     if (!find) return this
     if (regex && matchEntire)
       log(localize({ id: 'Pemberitahuan: Variabel matchEntire Anda tidak akan digunakan karena Anda sudah memakai regex', en: 'Notice: your matchEntire option will not be used because you already use a regex' }))
-    const request: any = {
+    const request: SheetsV4.FindReplaceRequest = {
       find: find.toString(),
       replacement: replace.toString()
     }
@@ -920,9 +935,9 @@ export class SpreadsheetManipulation {
     if (includeFormula)
       request.includeFormulas = true
     if (!range) {
-      if (sameWith(All, sheet, sheet[0], {logic: Or, withLog: this.withLog})) {
+      if (sameWith(All, sheet, sheet[0], { logic: Or, withLog: this.withLog })) {
         request.allSheets = true
-        return this.addRequests({findReplace: request})
+        return this.addRequests({ findReplace: request })
       }
       return this.addRequests(this.processSheet(sheet, except).map(sheet => ({
         findReplace: {
@@ -932,8 +947,8 @@ export class SpreadsheetManipulation {
       })))
     }
     return this.addRequests(
-      this.processRange(range, {sheet, except}).map(range => ({
-        findReplace: {...request, range: this.toGridRange(...(range.split('!') as [any, any]))}
+      this.processRange(range, { sheet, except }).map(range => ({
+        findReplace: { ...request, range: this.toGridRange(...(range.split('!') as [any, any])) }
       }))
     )
   }
@@ -941,8 +956,8 @@ export class SpreadsheetManipulation {
   /**
    * Menghapus sheet, proteksi, filter, baris, atau kolom berdasarkan tipe dengan opsi include/except.
    */
-  delete(type: typeof Row|typeof Column|typeof Sheet|typeof Protection|typeof Filter, options: {include?: number, except?: number, number?: number|number[], key?: number, range?: RawRange} = {}): SpreadsheetManipulation {
-    let {include = null, except = null, number = null, key = null, range = null}: any = options,
+  delete(type: typeof Row | typeof Column | typeof Sheet | typeof Protection | typeof Filter, options: { include?: number, except?: number, number?: number | number[], key?: number, range?: RangeType } = {}): SpreadsheetManipulation {
+    let { include = null, except = null, number = null, key = null, range = null }: any = options,
       sheet = this.sheet
 
     if (include && except)
@@ -974,9 +989,9 @@ export class SpreadsheetManipulation {
             ranges: range,
             sheet
           }).sheets || [])
-            .flatMap((sheet: any) => sheet.protectedRanges || [])
-            .filter((prot: any) => prot?.protectedRangeId && (key ? prot.description === key : true))
-            .map((protection: any) => {
+            .flatMap((sheet: SheetsV4.Sheet) => sheet.protectedRanges || [])
+            .filter((prot: SheetsV4.ProtectedRange) => prot?.protectedRangeId && (key ? prot.description === key : true))
+            .map((protection: SheetsV4.ProtectedRange) => {
               log(localize({ id: 'Menghapus proteksi', en: 'Deleting the protection' }), protection.protectedRangeId)
               if (protection.description)
                 delete protection.description
@@ -1003,11 +1018,11 @@ export class SpreadsheetManipulation {
         if (typeof number === 'number')
           number = repeat(number, 2)
         this.batchUpdate({
-          requests: sheet.map((sheet: any) => ({
+          requests: sheet.map(sheet => ({
             deleteDimension: {
               range: {
                 sheetId: this.sheetId[sheet],
-                dimension: type,
+                dimension: type as typeof Row | typeof Column,
                 startIndex: number[0] - 1,
                 endIndex: number[1]
               }
@@ -1023,15 +1038,16 @@ export class SpreadsheetManipulation {
   /**
    * Menyalin range dari sourceSheet ke targetSheet dengan pasteType tertentu (format/formula/normal).
    */
-  copyPaste(range: RawRange, options: {pasteType?: PasteType, sourceSheet?: string, targetSheet?: string|string[], targetRange?: RawRange} = {}): SpreadsheetManipulation {
+  copyPaste(range: RangeType, options: { pasteType?: PasteType, sourceSheet?: string, targetSheet?: string | string[], targetRange?: RangeType } = {}): SpreadsheetManipulation {
     let {
       pasteType = PasteNormal,
       sourceSheet = this.sheet.get(1),
       targetSheet = this.sheet.filter((name: any) => name !== sourceSheet),
       targetRange = null
     }: any = options
-    range = this.processRange(range, {sheet: sourceSheet})
-    targetRange = this.processRange(targetRange ?? range, {sheet: targetSheet})
+    range = this.processRange(range, { sheet: sourceSheet })
+    targetRange = this.processRange(targetRange ?? range, { sheet: targetSheet })
+    log({ sourceSheet, targetSheet })
     const sameLength = range.length === targetRange.length
     let sourceIndex = 0
     return this.addRequests(targetRange.map((rangeWithSheet: any, no: any) => {
@@ -1050,14 +1066,14 @@ export class SpreadsheetManipulation {
   /**
    * Mengatur format tanggal pada range via repeatCell numberFormat request ke seluruh sheetId target.
    */
-  formatDate(range: RawRange, format: string): SpreadsheetManipulation {
+  formatDate(range: RangeType, format: string): SpreadsheetManipulation {
     const add = (sheet: any) => ({
       repeatCell: {
         range: this.toGridRange(sheet, range),
         cell: {
           userEnteredFormat: {
             numberFormat: {
-              type: 'DATE',
+              type: 'DATE' as const,
               pattern: format
             }
           }
@@ -1071,8 +1087,8 @@ export class SpreadsheetManipulation {
   /**
    * Menyembunyikan atau menampilkan sheet/baris/kolom via updateSheetProperties atau updateDimensionProperties.
    */
-  toggleView(type: typeof Sheet|typeof Row|typeof Column, view: boolean, options: {columnOrRow?: number|string, count?: number, except?: SheetType} = {}): SpreadsheetManipulation {
-    let {columnOrRow = null, count = 1, except = null}: any = options
+  toggleView(type: typeof Sheet | typeof Row | typeof Column, view: boolean, options: { columnOrRow?: number | string, count?: number, except?: SheetType } = {}): SpreadsheetManipulation {
+    let { columnOrRow = null, count = 1, except = null }: any = options
     if (!this.sheet)
       return this
     if (notSameWith(type, Sheet, Row, Column)) {
@@ -1116,7 +1132,7 @@ export class SpreadsheetManipulation {
   /**
    * Menyisipkan baris atau kolom baru setelah posisi tertentu dengan opsi inherit format.
    */
-  insertAfter(columnOrRow: number|string, type: typeof Column|typeof Row, options: {count?: number, inherit?: boolean} = {}): SpreadsheetManipulation {
+  insertAfter(columnOrRow: number | string, type: typeof Column | typeof Row, options: { count?: number, inherit?: boolean } = {}): SpreadsheetManipulation {
     if (notSameWith(type, Column, Row))
       throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (isString(columnOrRow))
@@ -1124,7 +1140,7 @@ export class SpreadsheetManipulation {
         columnOrRow = getColumnNum(columnOrRow)
       else throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
 
-    const {count = 1, inherit = true} = options,
+    const { count = 1, inherit = true } = options,
       add = (sheet: any) => ({
         insertDimension: {
           range: {
@@ -1137,12 +1153,12 @@ export class SpreadsheetManipulation {
         }
       }),
       requests = this.sheet.map(add)
-    this.batchUpdate({requests, withoutRetry: true})
+    this.batchUpdate({ requests, withoutRetry: true })
     resetCache()
     return this
   }
 
-  move(columnOrRow: number|string, type: typeof Column|typeof Row, to: number|string, options: {sheet?: SheetType, count?: number} = {}) {
+  move(columnOrRow: number | string, type: typeof Column | typeof Row, to: number | string, options: { sheet?: SheetType, count?: number } = {}) {
     if (notSameWith(type, Column, Row))
       throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (isString(columnOrRow))
@@ -1154,10 +1170,11 @@ export class SpreadsheetManipulation {
         to = getColumnNum(to) - 1
       else throw Error(localize({ id: `Baris ${to} tidak valid`, en: `The row ${to} is not valid` }))
 
-    const {sheet = this.sheet, count = 1} = options
+    const { sheet = this.sheet, count = 1 } = options,
+      processedSheet = initKArray(sheet)
 
     return this
-      .addRequests(sheet.map((sheet: any) => ({
+      .addRequests(processedSheet.map((sheet: any) => ({
         moveDimension: {
           source: {
             sheetId: this.sheetId[sheet],
@@ -1173,7 +1190,7 @@ export class SpreadsheetManipulation {
   /**
    * Menyisipkan cell baru pada range dengan shiftDimension Column atau Row.
    */
-  insertCell(range: RawRange, type: typeof Column|typeof Row): SpreadsheetManipulation {
+  insertCell(range: RangeType, type: typeof Column | typeof Row): SpreadsheetManipulation {
     if (!type)
       throw Error(localize({ id: 'Tipe belum didefinisikan', en: 'The type is not defined' }))
     else if (notSameWith(type, Column, Row))
@@ -1187,7 +1204,7 @@ export class SpreadsheetManipulation {
       }
     }))
     log(requests)
-    this.batchUpdate({requests, withoutRetry: true})
+    this.batchUpdate({ requests, withoutRetry: true })
     resetCache()
     return this
   }
@@ -1195,10 +1212,10 @@ export class SpreadsheetManipulation {
   /**
    * Menerapkan basic filter pada range berdasarkan kolom dan kriteria tertentu.
    */
-  filter(ranges: RawRange, column: ColumnType, criteria: GoogleAppsScript.Sheets.Schema.FilterCriteria, options: {resetFilter?: boolean} = {}): SpreadsheetManipulation {
+  filter(ranges: RangeType, column: ColumnType, criteria: SheetsV4.FilterCriteria, options: { resetFilter?: boolean } = {}): SpreadsheetManipulation {
     const rangeOptions: any = {}
     if (typeof ranges !== 'string') {
-      const {headerRow = this.headerRow[this.sheet.join(', ')] ?? 1, isLastHeader = false} = isObject((ranges as any).at(-1))
+      const { headerRow = this.headerRow[this.sheet.join(', ')] ?? 1, isLastHeader = false } = isObject((ranges as any).at(-1))
         ? (ranges as any).at(-1)
         : ranges.every(isArray) && isObject((ranges[0] as any).at(-1))
           ? (ranges[0] as any).at(-1)
@@ -1214,7 +1231,7 @@ export class SpreadsheetManipulation {
       }) : column
     }))
     log('Filter\nRange:', ranges)
-    const {resetFilter = true} = options,
+    const { resetFilter = true } = options,
       gridRanges = ranges.map(range => this.toGridRange(...((range as any).split('!') as [any, any])))
 
     if (resetFilter)
@@ -1231,7 +1248,7 @@ export class SpreadsheetManipulation {
         setBasicFilter: {
           filter: {
             range: gridRange,
-            criteria: initArray(columnObject[gridRange.sheetId!]).mapToObject(column => ({
+            criteria: initKArray(columnObject[gridRange.sheetId!]).mapToObject(column => ({
               [column - 1]: criteria
             }))
           }
@@ -1244,17 +1261,17 @@ export class SpreadsheetManipulation {
   /**
    * Mengunci range/sheet dengan proteksi, mendukung editors, description, unprotectedRange, dan auto-delete proteksi lama.
    */
-  protect(options: { description?: string, editors?: string|string[], deleteOldProtection?: boolean, range?: RawRange, unprotectedRange?: RawRange } = {}): SpreadsheetManipulation {
+  protect(options: { description?: string, editors?: string | string[], deleteOldProtection?: boolean, range?: RangeType, unprotectedRange?: RangeType } = {}): SpreadsheetManipulation {
     const {
       description = '',
       editors = me(),
       deleteOldProtection = true
     } = options
-    const addConfig: any = [],
-      deleteConfig = KArray.init([])
-    /** @type {GoogleAppsScript.Sheets.Schema.Sheet[]} */
-    let sheets: any,
-      {range = null, unprotectedRange = null}: any = options
+    const addConfig: SheetsV4.ProtectedRange[] = [],
+      deleteConfig: KArray<number> = KArray.init([])
+    /** @type {SheetsV4.Sheet[]} */
+    let sheets: SheetsV4.Sheet[] | undefined,
+      { range = null, unprotectedRange = null }: any = options
     if (range)
       range = this.processRange(range)
     if (unprotectedRange)
@@ -1265,14 +1282,14 @@ export class SpreadsheetManipulation {
     if (!isObject(range))
       gridRanges = parse(
         range
-          ? (range as any).map((range: any) => ({[range]: this.toGridRange(...(range.split('!') as [any, any]))}))
-          : this.sheet.map((sheet: any) => ({[sheet]: {sheetId: this.sheetId[sheet]}}))
+          ? (range as any).map((range: any) => ({ [range]: this.toGridRange(...(range.split('!') as [any, any])) }))
+          : this.sheet.map((sheet: any) => ({ [sheet]: { sheetId: this.sheetId[sheet] } }))
       )
     if ((!this.sheet || range) && unprotectedRange)
       unprotectedRange = null
     if (deleteOldProtection) {
       if (!this.deleteProtections)
-        this.deleteProtections = this.get({fields: `sheets(properties(title),protectedRanges(protectedRangeId,range))`}).sheets
+        this.deleteProtections = this.get({ fields: `sheets(properties(title),protectedRanges(protectedRangeId,range))` }).sheets
       sheets = this.deleteProtections
     }
 
@@ -1285,7 +1302,7 @@ export class SpreadsheetManipulation {
 
     const protect = (range: any) => {
       if (deleteOldProtection) {
-        const targetSheet = sheets.length > 1 ? sheets.find((sheet: any) => sheet.properties.title === (range.includes('!') ? range.split('!')[0] : range)) : sheets[0]
+        const targetSheet = sheets!.length > 1 ? sheets!.find((sheet: SheetsV4.Sheet) => sheet.properties!.title === (range.includes('!') ? range.split('!')[0] : range)) : sheets![0]
         if (targetSheet?.protectedRanges) {
           const gridRange = gridRanges?.[range] ?? range,
             targetProt = targetSheet.protectedRanges.filter((prot: any) =>
@@ -1295,10 +1312,10 @@ export class SpreadsheetManipulation {
                 : Object.keys(prot.range).every(key => key === 'sheetId')
             )
           if (targetProt.length)
-            deleteConfig.flatPush(targetProt.map((prot: any) => prot.protectedRangeId))
+            deleteConfig.flatPush(targetProt.map((prot: SheetsV4.ProtectedRange) => prot.protectedRangeId) as any)
         }
       }
-      const toInput: any = {
+      const toInput: SheetsV4.ProtectedRange = {
         range: gridRanges?.[range] ?? range
       }
       if (description)
@@ -1321,7 +1338,7 @@ export class SpreadsheetManipulation {
           protectedRangeId: id
         }
       })),
-      addConfig.map((config: any) => ({
+      addConfig.map((config: SheetsV4.ProtectedRange) => ({
         addProtectedRange: {
           protectedRange: config
         }
@@ -1330,20 +1347,20 @@ export class SpreadsheetManipulation {
     return this
   }
 
-  rangeProtection(description: string, action: typeof Get|typeof Add|typeof Update|typeof Delete, options: {editors?: string[]} = {}): SpreadsheetManipulation|KArray<GoogleAppsScript.Sheets.Schema.ProtectedRange> {
-    let {editors = []}: any = options,
+  rangeProtection(description: string, action: typeof Get | typeof Add | typeof Update | typeof Delete, options: { editors?: string[] } = {}): SpreadsheetManipulation | KArray<SheetsV4.ProtectedRange> {
+    let { editors = [] }: any = options,
       baseField: ProtectedRangePayload = fields().sheets().protectedRange().id().description(),
       getField = () => {
-      if ((action === Delete && editors.length) || action === Add)
-        return baseField.editors()
-      return match(action, {
-        [Get]: baseField.editors().then().properties().title(),
-        [Update]: baseField
-      })
-    },
+        if ((action === Delete && editors.length) || action === Add)
+          return baseField.editors()
+        return match(action, {
+          [Get]: baseField.editors().then().properties().title(),
+          [Update]: baseField
+        })
+      },
       prots = this
-        .get({fields: getField()})
-        .sheets
+        .get({ fields: getField() })
+        .sheets!
         .flatMap((sheet: any) => {
           let result = sheet.protectedRanges.filter((prot: any) => description ? prot.description === description : !prot.description)
           if (action === Get)
@@ -1381,34 +1398,34 @@ export class SpreadsheetManipulation {
           }
         })
     return action === Get
-      ? initArray(prots)
+      ? initKArray(prots)
       : this.addRequests(prots.map(getPayload))
   }
 
   /**
    * Untuk sementara masih langsung run.
    */
-  copyEditorFrom(otherSpreadsheetName: string, options: {asViewer?: boolean} = {}) {
-    const {asViewer = false} = options
+  copyEditorFrom(otherSpreadsheetName: string, options: { asViewer?: boolean } = {}) {
+    const { asViewer = false } = options
     syncRoles(getFileIdByName(otherSpreadsheetName) as string, this.spreadsheetId, asViewer)
   }
 
   /**
    * Mengosongkan nilai pada range menggunakan batchClear via addEmptyValueRequests.
    */
-  empty(ranges: RawRange, options: ProcessRangeOptions = {}): SpreadsheetManipulation {
+  empty(ranges: RangeType, options: ProcessRangeOptions = {}): SpreadsheetManipulation {
     ranges = this.processRange(ranges, options)
-    return this.addEmptyValueRequests(ranges)
+    return this.addEmptyValueRequests(ranges as string[])
   }
 
   /**
    * Menulis satu nilai ke satu atau banyak range, mendukung function callback untuk dynamic values, dan mendukung multi-range dengan distribusi values otomatis.
    */
-  setValues(ranges: RawRange, values: any|any[]|any[][]|any[][][], options: ProcessRangeOptions & {isRaw?: boolean} = {}): SpreadsheetManipulation {
+  setValues(ranges: RangeType, values: any | any[] | any[][] | any[][][], options: ProcessRangeOptions & { isRaw?: boolean } = {}): SpreadsheetManipulation {
     const isValuesArray = isArray(values),
       isValues2d = isValuesArray && values.every(isArray),
       isRangesAnArray = this.isRangesAnArray(ranges),
-      {isRaw = false, ...rest} = options
+      { isRaw = false, ...rest } = options
     if (isRangesAnArray && isTypeOf('string', ...ranges) && isValues2d && ranges.length !== values.length)
       throw Error(localize({ id: 'Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.', en: 'The number of values and ranges given as parameters is not the same.' }))
     ranges = this.processRange(ranges, rest)
@@ -1418,7 +1435,7 @@ export class SpreadsheetManipulation {
           rowCount = dsRange.rowCount(),
           columnCount = dsRange.columnCount()
         if (typeof values === 'function') {
-          const calculatedValues = values((range as any).split('!')[0], dsRange.column({isLetter: true}), dsRange.row()),
+          const calculatedValues = values((range as any).split('!')[0], dsRange.column({ isLetter: true }), dsRange.row()),
             isCalculated2d = isArray(calculatedValues) && calculatedValues.every(isArray)
           return {
             range,
@@ -1453,10 +1470,10 @@ export class SpreadsheetManipulation {
     return this
   }
 
-  append(range: SingleRawRange, values: any[][], options: ProcessRangeOptions & {isRaw?: boolean, overwrite?: boolean} = {}): SpreadsheetManipulation | void {
-    const {isRaw = false, overwrite = false, ...restOptions} = options
+  append(range: SingleRange, values: any[][], options: ProcessRangeOptions & { isRaw?: boolean, overwrite?: boolean } = {}): SpreadsheetManipulation | void {
+    const { isRaw = false, overwrite = false, ...restOptions } = options
     range = this.processRange(range, restOptions)[0]
-    Sheets!.Spreadsheets!.Values!.append({values}, this.spreadsheetId, range, {
+    Sheets!.Spreadsheets!.Values!.append({ values }, this.spreadsheetId, range, {
       valueInputOption: isRaw ? Raw : UserEntered,
       insertDataOption: overwrite ? Overwrite : InsertRows
     })
@@ -1465,7 +1482,7 @@ export class SpreadsheetManipulation {
   /**
    * Menandai flag untuk auto-grant IMPORTRANGE permission pada saat run dieksekusi.
    */
-  grant(range: RawRange|null = null): SpreadsheetManipulation {
+  grant(range: RangeType | null = null): SpreadsheetManipulation {
     if (range)
       range = this.processRange(range)
     this.customRequests.grant = range as KArray<string>
@@ -1488,7 +1505,7 @@ export class SpreadsheetManipulation {
     const total = this.requests.length + this.valueRequests.length + this.emptyValueRequests.length
     while (this.emptyValueRequests.length) {
       log(localize({ id: 'Mengeksekusi', en: 'Executing' }), Math.min(this.batch, this.emptyValueRequests.length), 'values clear')
-      spreadsheet.Values.batchClear({ranges: this.emptyValueRequests.splice(0, this.batch)}, this.spreadsheetId)
+      spreadsheet.Values.batchClear({ ranges: this.emptyValueRequests.splice(0, this.batch) }, this.spreadsheetId)
     }
     if (this.updateValueFirst) {
       this.processEdit()
@@ -1512,7 +1529,7 @@ export class SpreadsheetManipulation {
 
             if (ranges)
               this
-                .values(ranges, {sheet: ranges.map((range: any) => range.split('!')[0]).unique()})
+                .values(ranges, { sheet: ranges.map((range: any) => range.split('!')[0]).unique() })
                 .forEach(value => sources.add(value))
             else
               SpreadsheetApp
@@ -1549,7 +1566,7 @@ export class SpreadsheetManipulation {
             const requests = sourceIds.map(id => ({
               url: `https://docs.google.com/spreadsheets/d/${this.spreadsheetId || activeSpreadsheetId()}/externaldata/addimportrangepermissions?donorDocId=${id}`,
               method: 'post',
-              headers: {Authorization: `Bearer ${token}`},
+              headers: { Authorization: `Bearer ${token}` },
               muteHttpExceptions: true
             }))
             // Eksekusi HTTP request secara massal
@@ -1602,7 +1619,7 @@ export class SpreadsheetManipulation {
       log(localize({ id: 'Mengeksekusi', en: 'Executing' }), Math.min(this.batch, this.requests.length), 'request')
       const toExecuteRequests = this.requests.splice(0, this.batch)
       log(localize({ id: 'Kurang', en: 'Remaining:' }), this.requests.length, localize({ id: 'request lagi.', en: 'more request(s).' }))
-      this.responses.push(...(this.batchUpdate({requests: toExecuteRequests})?.replies || []))
+      this.responses.push(...(this.batchUpdate({ requests: toExecuteRequests })?.replies || []))
       if (this.afterRun)
         this.afterRun(this.requests.length, ...params)
     }
@@ -1613,10 +1630,10 @@ export class SpreadsheetManipulation {
   /**
    * Menambahkan satu atau banyak request object ke antrian requests setelah di-flat.
    */
-  addRequests(...array: Array<GoogleAppsScript.Sheets.Schema.Request | GoogleAppsScript.Sheets.Schema.Request[]>): SpreadsheetManipulation {
+  addRequests(...array: Array<SheetsV4.Request | SheetsV4.Request[]>): SpreadsheetManipulation {
     array = array.lazyFlat() as any
     if (array.length)
-      this.requests.flatPush(array)
+      this.requests.flatPush(array as any)
     return this
   }
 
@@ -1624,10 +1641,10 @@ export class SpreadsheetManipulation {
    * Menambahkan satu atau banyak value update object ke antrian valueRequests.
    * @internal
    */
-  addValueRequests(...array: Array<GoogleAppsScript.Sheets.Schema.BatchUpdateValuesRequest | GoogleAppsScript.Sheets.Schema.BatchUpdateValuesRequest[]>): SpreadsheetManipulation {
+  addValueRequests(...array: Array<SheetsV4.ValueRange | SheetsV4.ValueRange[]>): SpreadsheetManipulation {
     array = array.lazyFlat() as any
     if (array.length)
-      this.valueRequests.flatPush(array)
+      this.valueRequests.flatPush(array as any)
     return this
   }
 
@@ -1635,10 +1652,10 @@ export class SpreadsheetManipulation {
    * Menambahkan range string ke antrian emptyValueRequests untuk batchClear.
    * @internal
    */
-  addEmptyValueRequests(...array: Array<GoogleAppsScript.Sheets.Schema.BatchClearValuesRequest | GoogleAppsScript.Sheets.Schema.BatchClearValuesRequest[] | any>): SpreadsheetManipulation {
+  addEmptyValueRequests(...array: Array<string | string[]>): SpreadsheetManipulation {
     array = array.lazyFlat() as any
     if (array.length)
-      this.emptyValueRequests.flatPush(array)
+      this.emptyValueRequests.flatPush(array as any)
     return this
   }
 
@@ -1648,25 +1665,25 @@ export class SpreadsheetManipulation {
    */
   deleteInvalidRequest() {
     if (this.requests.length)
-      this.requests = trim(this.requests.change(req => (isObject(req) && Object.keys(req).length) as boolean), {useJsObject: true})
+      this.requests = trim(this.requests.change(req => (isObject(req) && Object.keys(req).length) as boolean), { useJsObject: true })
     if (this.valueRequests.length)
-      this.valueRequests = trim(this.valueRequests.change(req => (isObject(req) && Object.keys(req).length) as boolean), {useJsObject: true})
+      this.valueRequests = trim(this.valueRequests.change(req => (isObject(req) && Object.keys(req).length) as boolean), { useJsObject: true })
     if (this.emptyValueRequests.length)
-      this.emptyValueRequests = trim(this.emptyValueRequests.change(req => isString(req)), {useJsObject: true})
+      this.emptyValueRequests = trim(this.emptyValueRequests.change(req => isString(req)), { useJsObject: true })
   }
 
   /**
    * @internal
    */
   processSheet(sheet: SheetType, except: SheetType | null): KArray<string> {
-    sheet = initArray(
+    sheet = initKArray(
       isString(sheet as any)
         ? (sheet as string).split(', ')
         : sheet
     ).map(sheet => sheet.toString())
     if (except) {
       if (isString(except))
-        except = initArray(except.split(', '))
+        except = initKArray(except.split(', '))
       sheet = (sheet as any).filter((sheet: any) => !(except as any).includes(sheet))
     }
     return sheet as KArray<string>
@@ -1676,15 +1693,15 @@ export class SpreadsheetManipulation {
    * Mengonversi RawRange input (array/string/object) menjadi array A1N string lengkap dengan sheet prefix.
    * @internal
    */
-  processRange(ranges: RawRange | any, options: ProcessRangeOptions = {}): string[] {
-    ranges = lazyWrap(ranges)
-    let {
-      except = null,
-      includeInvalid = false,
-      sheet = this.sheet,
-      withoutSheet = false
-    }: any = options
-    sheet = this.processSheet(sheet, except)
+  processRange(range: RangeType, options: ProcessRangeOptions = {}): Array<string | GridRange> | KArray<string | GridRange> {
+    let processedRange = initKArray(range) as KArray<SingleRange> | RawRange,
+      {
+        except = null,
+        includeInvalid = false,
+        sheet = this.sheet,
+        withoutSheet = false
+      } = options
+    const processedSheet = this.processSheet(sheet, except)
 
     /**
      * TODO: Membuat dinamisasi output berdasarkan tipe input range
@@ -1692,20 +1709,21 @@ export class SpreadsheetManipulation {
     const processString = (range: any) => {
     }
 
-    if (isTypeOf('string', ranges)) {
-      if (withoutSheet) return ranges as string[]
-      ranges = ranges.map((/** @param {string} range */range: any) => {
+    if (isTypeOf('string', processedRange)) {
+      let stringProcessedRange = processedRange as KArray<string>
+      if (withoutSheet) return stringProcessedRange as string[]
         /**
          * TODO: Bug di dalam percabangan ranges.map
          */
+//      stringProcessedRange = stringProcessedRange.map(range => {
         // if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
         //   const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
         //   range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
         // }
-        return range
-      })
-      return sheet.flatMap((sheet: any) =>
-        ranges.map((range: any) =>
+//        return range
+//      })
+      return processedSheet.flatMap(sheet =>
+        stringProcessedRange.map(range =>
           range?.includes('!')
             ? range.split('!')[0] === sheet
               ? range
@@ -1713,32 +1731,34 @@ export class SpreadsheetManipulation {
             : `${sheet}!${range}`
         )
       )
-    } else if (isObject(...ranges)) {
-      return sheet.flatMap((sheet: any) =>
-        ranges.map((range: any) => ({...range, sheetId: this.sheetId[sheet]}))
+    } else if (isObject(...processedRange)) {
+      const gridRangeProcessedRange = processedRange as KArray<GridRange>
+      return processedSheet.flatMap(sheet =>
+        gridRangeProcessedRange.map(range => ({ ...range, sheetId: this.sheetId[sheet] }))
       )
     }
 
-    if (!isArray(ranges[0]))
-      ranges = wrap(ranges)
-    ranges = sheet.flatMap((sheet: any) =>
-      ranges.map((/** @type {Object[]} */ range: any) => {
+    let wrappedProcessedRange = (!isArray(processedRange[0])
+      ? wrap(processedRange)
+      : processedRange) as KArray<RawRange>
+    let rawRangesWithSheet = processedSheet.flatMap(sheet =>
+      wrappedProcessedRange.map(range => {
         return typeof range?.[0] === 'number'
           ? [sheet, ...range]
           : range[0] !== sheet
             ? [sheet, ...range.slice(1)]
             : range
       })
-    )
+    ) as KArray<RawRangeWithSheet>
 
     let
-      /** @type {KObject<KArray>} */
-      headers: any,
-      lastRows: any, lastColumns: any
-    if (ranges.some((range: any) => isTypeOf('string', range[2], range.at(-1)?.endColumn, {logic: Or}) && initArray([range[2]?.length ?? 1, range.at(-1)?.endColumn?.length ?? 1]).max() > 1)) {
-      const cacheKey = `headers_${this.spreadsheetId}_${sheet}_mix_${this.headerRow.filter((key: any) => sheet.includes(key)).mapToArray((sheet: any, headerRow: any) => `${sheet}:${headerRow}`).join(',') || ranges[0].at(-1).headerRow || 1}`
+      headers: KObject<KArray<number>>,
+      lastRows: any,
+      lastColumns: any
+    if (rawRangesWithSheet.some((range: any) => isTypeOf('string', range[2], range.at(-1)?.endColumn, { logic: Or }) && initKArray([range[2]?.length ?? 1, range.at(-1)?.endColumn?.length ?? 1]).max() > 1)) {
+      const cacheKey = `headers_${this.spreadsheetId}_${processedSheet}_mix_${this.headerRow.filter(key => processedSheet.includes(key)).mapToArray((sheet, headerRow) => `${sheet}:${headerRow}`).join(',') || rawRangesWithSheet[0][3]?.headerRow || 1}`
       if (!this.cache[cacheKey]) {
-        const headerRows = sheet.mapToObject((sheet: any) => ({[sheet]: this.headerRow[sheet] ?? ranges.find((range: any) => range[0] === sheet).at(-1)?.headerRow ?? 1})),
+        const headerRows = processedSheet.mapToObject((sheet: string | number) => ({ [sheet]: this.headerRow[sheet] ?? rawRangesWithSheet.find(range => range[0] === sheet)?.[3]?.headerRow ?? 1 })),
           [startRow, endRow] = headerRows.values().minMax()
         this.cache[cacheKey] =
           this.values([`${startRow}:${endRow}`], {
@@ -1749,7 +1769,7 @@ export class SpreadsheetManipulation {
             assignKeyWith: Sheet
           })
         if (startRow !== endRow)
-          this.cache[cacheKey] = this.cache[cacheKey].map((sheet: any, datas: any) => [sheet, initArray(datas[headerRows[sheet] - startRow])])
+          this.cache[cacheKey] = this.cache[cacheKey].map((sheet: any, datas: any) => [sheet, initKArray(datas[headerRows[sheet] - startRow])])
         if (this.withLog)
           log(this.cache[cacheKey])
       }
@@ -1758,106 +1778,102 @@ export class SpreadsheetManipulation {
         log(headers)
     }
 
-    if (ranges.some((range: any) => sameWith(0, range[1], range[2], range.at(-1)?.endRow, range.at(-1)?.endColumn, {
+    if (rawRangesWithSheet.some(range => sameWith(0, range[1], range[2], range[3]?.endRow, range[3]?.endColumn, {
       logic: Or,
       withLog: false
     }))) {
       const key = `max_${sheet}_mix`
       if (!this.cache[key])
-        this.cache[key] = this.get({fields: 'sheets.properties(title,gridProperties(rowCount,columnCount))'}).sheets
-      lastRows = parse(this.cache[key].map(({properties}: any) => ({[properties.title]: properties.gridProperties.rowCount})))
-      lastColumns = parse(this.cache[key].map(({properties}: any) => ({[properties.title]: properties.gridProperties.columnCount})))
+        this.cache[key] = this.get({ fields: 'sheets(properties(title,gridProperties(rowCount,columnCount)))' }).sheets
+      lastRows = parse(this.cache[key].map(({ properties }: SheetsV4.Sheet) => ({ [properties!.title!]: properties!.gridProperties!.rowCount })))
+      lastColumns = parse(this.cache[key].map(({ properties }: SheetsV4.Sheet) => ({ [properties!.title!]: properties!.gridProperties!.columnCount })))
     }
 
-    ranges = ranges
-      .flatMap((range: any) => {
+    let results = rawRangesWithSheet
+      .flatMap(range => {
         if (this.withLog)
           log(range)
-        const options = range.at(-1)
+        const options = range.at(-1) as RangeOptions,
+            sheet = range[0] as string,
+            startRow = range[1] as number,
+            startColumn = range[2] as ColumnType
         let {
-            endColumn = null,
-            endRow = null,
-            untilLastRow = false,
-            isLastHeader = false,
-            rowCount = null,
-            columnCount = null,
-            headerOrder = 1
-          } = isObject(options) ? options : {},
-          startColumn = range[2]
-        if (isAllArray(startColumn, endColumn) && startColumn?.length < endColumn?.length)
+          endColumn = null,
+          endRow = null,
+          untilLastRow = false,
+          isLastHeader = false,
+          rowCount = null,
+          columnCount = null,
+          headerOrder = 1
+        } = (isObject(options) ? options : {})
+        const usedEndColumn = endColumn as string | string[]
+        if (isAllArray(startColumn, endColumn) && (startColumn as SingleColumnType[])?.length < usedEndColumn?.length)
           throw Error(localize({ id: `Tidak valid. Jumlah endColumns lebih banyak dari startColumns.`, en: `Not valid. There are more endColumns than startColumns.` }))
-        startColumn = lazyWrap(startColumn)
-        endColumn = lazyWrap(endColumn)
-        /**
-         * @param {number|string|KString} column
-         * @return {string}
-         */
-        const process = (column: any, no: any) => {
+        const wrappedStartColumn = lazyWrap(startColumn) as Array<SingleColumnType>,
+            wrappedEndColumn = lazyWrap(endColumn) as Array<SingleColumnType>,
+            process = (column: SingleColumnType, no: number) => {
           if (column instanceof String)
             column = column.toString()
           const startColumnNum = typeof column === 'string'
             ? (isLastHeader
-            ? headers?.[range[0]]?.lastIndexOf(column)
-            : headers?.[range[0]]?.findIndexInOrder(column, headerOrder)) + 1
-            : column || lastColumns[range[0]]
+              ? headers?.[sheet]?.lastIndexOf(column)
+              : headers?.[sheet]?.findIndexInOrder(column, headerOrder)) + 1
+            : column || lastColumns[sheet]
           if (!startColumnNum) {
-            log('DEBUG: sheet:', range[0], 'column=', column, 'headers=', headers?.[range[0]], 'startColumnNum=', startColumnNum)
-            log('Sheet', range[0], localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
-            return `${range[0]}!#SKIP#`
+            log('DEBUG: sheet:', sheet, 'column=', column, 'headers=', headers?.[sheet], 'startColumnNum=', startColumnNum)
+            log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
+            return `${sheet}!#SKIP#`
           }
           let startColumn = getColumnLetter(startColumnNum),
-            result = `${range[0]}!${startColumn}${range[1] || lastRows[range[0]]}`
-          let endColumnLocal = endColumn[no]
+            result = `${sheet}!${startColumn}${startRow || lastRows[sheet]}`
+          let endColumnLocal = wrappedEndColumn[no]
           if (endColumnLocal != null) {
             if (endColumnLocal instanceof String)
               endColumnLocal = endColumnLocal.toString()
             const endColumnNum = typeof endColumnLocal === 'string'
               ? (isLastHeader
-              ? headers?.[range[0]]?.lastIndexOf(endColumnLocal)
-              : headers?.[range[0]]?.findIndexInOrder(endColumnLocal, headerOrder)) + 1
-              : endColumnLocal || lastColumns[range[0]]
+                ? headers?.[sheet]?.lastIndexOf(endColumnLocal)
+                : headers?.[sheet]?.findIndexInOrder(endColumnLocal, headerOrder)) + 1
+              : endColumnLocal || lastColumns[sheet]
             if (!endColumnNum) {
-              log('Sheet', range[0], localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
-              return `${range[0]}!#SKIP#`
+              log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
+              return `${sheet}!#SKIP#`
             }
             endColumnLocal = getColumnLetter(endColumnNum)
           } else if (columnCount)
             endColumnLocal = getColumnLetter(startColumnNum + columnCount - 1)
           if (untilLastRow || endColumnLocal || endRow || rowCount)
-            result += `:${endColumnLocal || startColumn}${!untilLastRow ? rowCount ? (range[1] + rowCount - 1) : endRow ?? range[1] ?? lastRows[range[0]] : ''}`
+            result += `:${endColumnLocal || startColumn}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
           if (this.withLog)
             log(result)
           return result
         }
-        return startColumn.map(process)
-      })
+        return wrappedStartColumn.map(process)
+      }) as KArray<string>
 
     if (!includeInvalid)
-      ranges = ranges.change((range: any) => !range.endsWith('#SKIP#'))
+      results.change(range => !range.endsWith('#SKIP#'))
 
-    return withoutSheet ? unique(ranges.map((range: any) => range.split('!')[1])) : ranges
+    return withoutSheet ? results.map(range => range.split('!')[1]).unique() : results
   }
 
   /**
    * Validator helper yang mengecek apakah input ranges berformat array multi-range.
    * @internal
    */
-  isRangesAnArray(ranges: RawRange): boolean {
+  isRangesAnArray(ranges: RangeType): boolean {
     return isArray(ranges) && (isTypeOf('string', ...ranges) || isAllArray(...ranges) || isObject(...ranges) || isArray(ranges[1]))
   }
 
   /**
    * Mengonversi sheet name + range menjadi objek GridRange menggunakan editRange().toGrid().
    */
-  toGridRange(sheet: string, range: RawRange): GridRange {
-    let sheetName = sheet, sheetId = sheet
-    if (isString(sheetName))
-      sheetId = this.sheetId[sheet]
-    else
-      sheetName = this.sheetId.keyOf(sheet)
+  toGridRange(sheet: SingleSheetType, range: RangeType): GridRange {
+    let sheetName = (isString(sheet) ? sheet : this.sheetId.keyOf(sheet)) as KString,
+        sheetId = (isString(sheet) ? this.sheetId[sheet.toString()] : sheet) as number
     if (!isString(range))
-      range = this.processRange(range, {sheet: sheetName})[0]
-    return editRange(range).toGrid(sheetId as any)
+      range = this.processRange(range, { sheet: sheetName })[0] as string
+    return editRange(range).toGrid(sheetId)
   }
 
   // toDimensionRange(sheet, column, type,)
@@ -1870,12 +1886,12 @@ export class SpreadsheetManipulation {
     return this
   }
 
-  batchUpdate(options: {requests?: GoogleAppsScript.Sheets.Schema.Request[], spreadsheetId?: string|null, attempts?: number, withoutRetry?: boolean} & GoogleAppsScript.Sheets.Schema.BatchUpdateSpreadsheetRequest = {}): GoogleAppsScript.Sheets.Schema.BatchUpdateSpreadsheetResponse {
-    const {requests = [], attempts = 3, withoutRetry = this.withoutRetry, ...optionsForAPI} = options
+  batchUpdate(options: { requests?: SheetsV4.Request[], spreadsheetId?: string | null, attempts?: number, withoutRetry?: boolean } & SheetsV4.BatchUpdateSpreadsheetRequest = {}): SheetsV4.BatchUpdateSpreadsheetResponse {
+    const { requests = [], attempts = 3, withoutRetry = this.withoutRetry, ...optionsForAPI } = options
     if (this.withLog)
       log(requests)
     if (requests.length)
-      return retry(() => spreadsheet.batchUpdate({requests, ...optionsForAPI}, this.spreadsheetId), {
+      return retry(() => spreadsheet.batchUpdate({ requests, ...optionsForAPI }, this.spreadsheetId), {
         attempts: withoutRetry ? 1 : attempts,
         withReturnValue: true
       })
@@ -1887,15 +1903,15 @@ export class SpreadsheetManipulation {
 /**
  * Membuat instans class SpreadsheetManipulation
  */
-export function createRequest(spreadsheetIdOrTitle: string|null = null, sheet: SheetType | null = null, options: SpreadsheetManipulationOptions = {}): SpreadsheetManipulation {
+export function createRequest(spreadsheetIdOrTitle: string | null = null, sheet: SheetType | null = null, options: SpreadsheetManipulationOptions = {}): SpreadsheetManipulation {
   return new SpreadsheetManipulation(spreadsheetIdOrTitle, sheet, options)
 }
 
 /** Helper */
 
-export function isSheetProtection(gridRange: GoogleAppsScript.Sheets.Schema.GridRange) {
+export function isSheetProtection(gridRange: SheetsV4.GridRange) {
   const keys = ['startRowIndex', 'startColumnIndex', 'endRowIndex', 'endColumnIndex']
   return keys.every(key => !(key in gridRange))
 }
 
-export const spreadsheet: GoogleAppsScript.Sheets.Collection.SpreadsheetsCollection | any = Sheets!.Spreadsheets!
+export const spreadsheet: GoogleAppsScript.Sheets.Collection.SpreadsheetsCollection = Sheets!.Spreadsheets!

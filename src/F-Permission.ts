@@ -1,3 +1,4 @@
+import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
 import { retry, localize } from '@jund-fauz/j-kompact'
 
 export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: string, asViewer: boolean = false) {
@@ -9,18 +10,18 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
   let payload = ''
 
   // Get existing permissions on target to avoid duplicates
-  const existingPermissions: any[] = retry(() => (Drive!.Permissions as any).list(spreadsheetTargetId, {
+  const existingPermissions: DriveV3.Permission[] = retry(() => (Drive!.Permissions as any).list(spreadsheetTargetId, {
     fields: 'permissions(emailAddress)',
     supportsAllDrives: true
   }).permissions, { withReturnValue: true, waitingInSec: 2 }) || [], existingMap = new Map()
-  existingPermissions.forEach(perm => (perm.emailAddress || perm.type) && existingMap.set((perm.emailAddress || perm.type).toLowerCase(), perm.role))
+  existingPermissions.forEach(perm => (perm.emailAddress || perm.type) && existingMap.set((perm.emailAddress || perm.type)!.toLowerCase(), perm.role))
 
   ;(Drive!.Permissions as any).list(spreadsheetSourceId, {
     fields: 'permissions(emailAddress, role, type, domain)',
     supportsAllDrives: true
-  }).permissions.forEach((permission: any, no: number) => {
+  }).permissions.forEach((permission: DriveV3.Permission, no: number) => {
     if (permission.role === 'owner') return
-    const key = (permission.emailAddress || permission.type).toLowerCase()
+    const key = (permission.emailAddress || permission.type)!.toLowerCase()
     const existingRole = existingMap.get(key)
     // Skip if permission already exists on target
     if (existingRole) {
