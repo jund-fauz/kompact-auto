@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { initArray, KArray, KObject } from '@jund-fauz/j-kompact'
+import { initKArray, KArray, KObject } from '@jund-fauz/j-kompact'
 import { createGasMock } from './gas-mock.ts'
 import { Column, Get, Header, Protection, Row, Sheet } from '../src/Z Type.ts'
 
@@ -141,7 +141,7 @@ describe('writing (requests and run)', () => {
   it('flattens added requests and drops the empty ones', () => {
     const builder = request().addRequests({ a: 1 } as any, [{ b: 2 }] as any)
     expect([...builder.requests]).toEqual([{ a: 1 }, { b: 2 }])
-    builder.requests = initArray([{}, { a: 1 }, null])
+    builder.requests = initKArray([{}, { a: 1 }, null])
     builder.deleteInvalidRequest()
     expect([...builder.requests]).toEqual([{ a: 1 }])
     expect(() => request().batchUpdate({ requests: [] })).toThrow("Tidak ada request yang dikirim. Objek 'requests' kosong")

@@ -5,7 +5,7 @@
 
 English | [Bahasa Indonesia](README.id.md)
 
-A Google Apps Script library for automating Google Sheets and Google Drive: Sheets API batch requests, ranges and columns, formulas, Drive files and permissions, script storage, web app responses, UI dialogs and caching. The JavaScript utilities (`initArray`, `initObject`, `initDate`, comparison, math, logging) come from [j-kompact](https://jsr.io/@jund-fauz/j-kompact).
+A Google Apps Script library for automating Google Sheets and Google Drive: Sheets API batch requests, ranges and columns, formulas, Drive files and permissions, script storage, web app responses, UI dialogs and caching. The JavaScript utilities (`initKArray`, `initKObject`, `initKDate`, comparison, math, logging) come from [j-kompact](https://jsr.io/@jund-fauz/j-kompact).
 
 Runs in Google Apps Script (V8 runtime) as a library that you build and put in your own Apps Script project: see [Installation](#installation).
 
@@ -116,12 +116,12 @@ To update, pull the repository, run `bun run build` and `clasp push --force` aga
 function main() {
   MASTER.test()                                   // logs that the library is connected
   const fileId = MASTER.getFileIdByName('Report')
-  const names = MASTER.initArray(['Ana', 'Budi', 'Ana'], { unique: true })
+  const names = MASTER.initKArray(['Ana', 'Budi', 'Ana'], { unique: true })
   MASTER.toast(names.readableJoin())              // 'Ana dan Budi'
 }
 ```
 
-An Apps Script library only exposes its top-level functions and `var`s, not its classes: use the `init*` and `create*` functions (`MASTER.initArray(...)`, `MASTER.createRequest(...)`), not the classes (`MASTER.KArray.init(...)` does not work).
+An Apps Script library only exposes its top-level functions and `var`s, not its classes: use the `init*` and `create*` functions (`MASTER.initKArray(...)`, `MASTER.createRequest(...)`), not the classes (`MASTER.KArray.init(...)` does not work).
 
 The project must use the **V8 runtime**. The library uses the advanced services **Drive** (v3) and **Sheets** (v4); `appsscript.json` of the build turns them on.
 
@@ -318,7 +318,7 @@ A `formula()` object (`DSFormula`) inside `values` is replaced by the result of 
 |---|---|
 | `empty(ranges, options = {})` | Queues clearing the values of the ranges (`Values.batchClear()`, the format stays). Options: `sheet` (default the selected sheets); `except` (default `null`; sheet names left out); `includeInvalid` (default `false`; `true` keeps the skipped ranges); `withoutSheet` (default `false`; `true` sends the ranges without sheet name) |
 | `append(range, values, options = {})` | **Runs at once** and returns nothing. Appends the 2D array `values` after the table of the first resolved range (`Values.append()`). Options: `isRaw` (default `false`; `true` sends the values as `RAW`, otherwise `USER_ENTERED`); `overwrite` (default `false`; `true` writes over the rows after the table (`OVERWRITE`), otherwise inserts rows (`INSERT_ROWS`)); `sheet`, `except`, `includeInvalid`, `withoutSheet` (as in `empty()`) |
-| `updateDate(date)` | Queues `date.year` in row 1 and `date.month` in row 2 of the **last column** of every selected sheet. `date` is a `KDate` (`MASTER.initDate()`) |
+| `updateDate(date)` | Queues `date.year` in row 1 and `date.month` in row 2 of the **last column** of every selected sheet. `date` is a `KDate` (`MASTER.initKDate()`) |
 | `inputAsRaw()` | The values of `run()` are sent as `RAW` (not parsed by Sheets: `'=A1'` stays text) instead of `USER_ENTERED`. Returns the object |
 | `moveFocus(to)` | Selects the range `to` (resolved on the active sheet) in the active sheet. Returns the object |
 
@@ -373,7 +373,7 @@ MASTER.buildPayload(fields)                       // 'sheets(protectedRanges(pro
 MASTER.createRequest(null, MASTER.All).get({ fields }) // get() builds it itself
 
 MASTER.buildPayload(['properties.title', 'namedRanges']) // 'properties.title,namedRanges'
-MASTER.buildPayload(MASTER.initObject({ sheets: MASTER.initObject({ properties: ['title', 'sheetId'] }) }))
+MASTER.buildPayload(MASTER.initKObject({ sheets: MASTER.initKObject({ properties: ['title', 'sheetId'] }) }))
                                                   // 'sheets(properties(title,sheetId))'
 ```
 
@@ -504,7 +504,7 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 | Member | Result |
 |---|---|
 | `payload` | The formula without `=` (a property) |
-| `date(...data)` | A **new** `DSFormula` whose payload is `DATE(year, month, date)` (the one-based month), from a date read with j-kompact's `initDate(...data)` in the time zone of the script. `data` is one of: nothing (today); `year, month, date?` (the month is one-based, a number, a numeric string or a month name such as `'JULI'` / `'JUL'`; a missing day is `1`); one number (a **timestamp** in milliseconds, not a year); a date string (`new Date(string)`); a `Date` or a `KDate`; or an object `{ year, month, date }`, where `year` (default: the current year), `month` (default: the current month; one-based, a number or a month name) and `date` (default: today's day of the month) can each be left out. The `DSFormula` it is called on is not changed |
+| `date(...data)` | A **new** `DSFormula` whose payload is `DATE(year, month, date)` (the one-based month), from a date read with j-kompact's `initKDate(...data)` in the time zone of the script. `data` is one of: nothing (today); `year, month, date?` (the month is one-based, a number, a numeric string or a month name such as `'JULI'` / `'JUL'`; a missing day is `1`); one number (a **timestamp** in milliseconds, not a year); a date string (`new Date(string)`); a `Date` or a `KDate`; or an object `{ year, month, date }`, where `year` (default: the current year), `month` (default: the current month; one-based, a number or a month name) and `date` (default: today's day of the month) can each be left out. The `DSFormula` it is called on is not changed |
 | `set(newPayload)` | A **new** `DSFormula` whose payload is `newPayload` (written without `=`). The `DSFormula` it is called on is not changed |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. An empty payload gives `'='` |
 | `build()` | Calls the global `toString(undefined)` of j-kompact (`JSON.stringify(undefined)`), so it always returns `undefined`; it does not use the formula. Use `toString()` to get the formula |
@@ -647,7 +647,7 @@ storage.get('lastRow', 'owner')       // KObject { lastRow: 120, owner: 'ana@exa
 storage.get('missing')                // null
 storage.add('tags', 'c')              // tags: ['a', 'b', 'c']
 storage.add('config', { mode: 'daily' }, { defaultWrapAs: MASTER.object }) // config: { config: { mode: 'daily' } }
-storage.set(MASTER.initObject({ a: 1, b: 2 }))   // a: 1, b: 2
+storage.set(MASTER.initKObject({ a: 1, b: 2 }))   // a: 1, b: 2
 storage.delete('owner', ['tags'])
 storage.deleteAll()
 ```
@@ -657,7 +657,7 @@ storage.deleteAll()
 | `storage` | The `Properties` store given to `initStorage()` |
 | `localData` | `undefined` until `get()` is called with several keys, then the `KObject` that this `get()` returned. `set()` (and so `add()`) also writes into it with `localData.set(keys, values)` (the rules of `KObject.set()` in j-kompact); `delete()` and `deleteAll()` do not change it |
 | `get(...keys)` | Reads properties, given one by one or in arrays (nested arrays are flattened; a string is not split). Each value is read with `JSON.parse`: a missing key gives `null`, and a value that is not valid JSON (e.g. written by hand without quotes) throws a `SyntaxError`. One key: its value, where a plain object becomes a `KObject` and an array a `KArray`; anything else as it is. Several keys: a `KObject` of key → value, whose values stay plain objects and arrays; this `KObject` is also kept in `localData` |
-| `set(keys, values = null)` | Saves values with `JSON.stringify`, then returns the `Storage`. `keys` can be: one key with its value (`set('lastRow', 120)`; without a value `null` is saved); an array of keys with an array of values in the same order (`set(['a', 'b'], [1, 2])`), which throws `Panjang keys dan values tidak sama.` (`keys and values do not have the same length.`) when the lengths differ; or a `KObject` (every entry is saved). A plain object throws a `TypeError` (`keys.forEach is not a function`): wrap it with `MASTER.initObject()`. An array of keys without values saves each key with its index (`set(['a', 'b'])` saves `a = 0` and `b = 1`). A string of keys is not split. When `localData` exists, `localData.set(keys, values)` is called first |
+| `set(keys, values = null)` | Saves values with `JSON.stringify`, then returns the `Storage`. `keys` can be: one key with its value (`set('lastRow', 120)`; without a value `null` is saved); an array of keys with an array of values in the same order (`set(['a', 'b'], [1, 2])`), which throws `Panjang keys dan values tidak sama.` (`keys and values do not have the same length.`) when the lengths differ; or a `KObject` (every entry is saved). A plain object throws a `TypeError` (`keys.forEach is not a function`): wrap it with `MASTER.initKObject()`. An array of keys without values saves each key with its index (`set(['a', 'b'])` saves `a = 0` and `b = 1`). A string of keys is not split. When `localData` exists, `localData.set(keys, values)` is called first |
 | `add(keys, values, options = {})` | Adds values to what is stored, then saves everything with `set()` and returns the `Storage`. `keys`: one key, a string of keys separated by `', '` (`'a, b'`) or an array. `values`: one value per key, in the same order; a string or a value that is not an array is put in an array first, so for one key `add('tags', 'c')` and `add('tags', ['c'])` are the same, and an array as one value is written `add('tags', [['c', 'd']])`. Option `defaultWrapAs` (default `null`; `MASTER.object` or `MASTER.array`). For each key: when **one** key is given and its stored value is an array, the value is pushed to it (`[1]` + `2` → `[1, 2]`; `[['x']]` pushes `['x']` as one item). Otherwise the stored value is replaced: by the new value, or by `{ [key]: value }` with `defaultWrapAs: object`. Because the values are saved through `KObject.set()`, an array value keeps only its **first** item: `defaultWrapAs: array` saves the value itself, and `add('n', [[1, 2]])` on a key that is not an array saves `1`. With several keys, stored arrays and objects are replaced too, not added to. With one key whose stored value is an object, that object is taken as the list of current values: the key is saved with the new value (not merged) and every key of the stored object is also saved as a property of its own |
 | `delete(...keys)` | Removes the properties, given one by one or in arrays (nested arrays are flattened). Returns the `Storage` |
 | `deleteAll()` | Removes every property of the store. Returns the `Storage` |
@@ -685,7 +685,7 @@ MASTER.resetCache()       // the next getFileIdByName('Sales 2026') asks Drive a
 
 ## j-kompact
 
-The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initArray`, `initObject`, `initDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
+The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initKArray`, `initKObject`, `initKDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initKArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
 
 kompact-auto changes one thing: `initString()` returns the `KString` of kompact-auto, which has every method of the `KString` of j-kompact plus `searchFile()`:
 

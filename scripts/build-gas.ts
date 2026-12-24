@@ -16,7 +16,9 @@
  *    `appsscript.json` and, when they exist locally, the private `Z Internal *.js` files (not in git).
  * 5. The build fails when a top-level `class`, `const`, `let` or `function` is declared twice,
  *    which Apps Script rejects or silently overrides.
- * 6. The `var`s of the files in `CHAINED_VARS` become one `var` chain (`var a = 1,\n\n  b = 2`),
+ * 6. The JSDoc types of `@jund-fauz/google-apps-script-types` (`SheetsV4.Color`) go back to the global names of
+ *    `@types/google-apps-script` (`GoogleAppsScript.Sheets.Schema.Color`): the built files import nothing.
+ * 7. The `var`s of the files in `CHAINED_VARS` become one `var` chain (`var a = 1,\n\n  b = 2`),
  *    after the other statements of the file.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -51,6 +53,11 @@ const jKompactVersion: string = JSON.parse(readFileSync('node_modules/@jund-fauz
   },
   // Exported by a kompact-auto file, but not visible to the projects that use the library
   KEEP_CONST = ['CacheType'],
+  // Namespace of @jund-fauz/google-apps-script-types -> global namespace, for the JSDoc of the built files
+  GLOBAL_NAMESPACES: Record<string, string> = {
+    DriveV3: 'GoogleAppsScript.Drive_v3.Drive.V3.Schema',
+    SheetsV4: 'GoogleAppsScript.Sheets.Schema'
+  },
   // Built files whose top-level `var`s are written as one `var` chain
   CHAINED_VARS = ['Z Type.js'],
   header = `// Built from kompact-auto (src/) and j-kompact v${jKompactVersion}: edit the source, not this file.`
@@ -247,8 +254,12 @@ for (const file of [...ownFiles.filter(isTypes), ...ownFiles.filter(file => !isT
 }
 
 mkdirSync(outDir, { recursive: true })
-for (const [file, parts] of files)
-  writeFileSync(join(outDir, file), `${header}\n${parts.join('\n')}`)
+for (const [file, parts] of files) {
+  let code = `${header}\n${parts.join('\n')}`
+  for (const [name, globalName] of Object.entries(GLOBAL_NAMESPACES))
+    code = code.replace(new RegExp(`\\b${name}\\.(?=[A-Z])`, 'g'), `${globalName}.`)
+  writeFileSync(join(outDir, file), code)
+}
 
 // 4. Files copied as they are
 const copied = readdirSync('src').filter(file => file.endsWith('.js'))
@@ -271,7 +282,7 @@ for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort
     seen.set(name, `${kind} in ${file}`)
   }
 
-// 6. var chains
+// 7. var chains
 for (const file of CHAINED_VARS) {
   if (!files.has(file))
     throw Error(`${file} in CHAINED_VARS is not a built file`)

@@ -1,23 +1,29 @@
-import type { KArray, KObject } from '@jund-fauz/j-kompact'
+import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
+import type { KArray, KObject, KString } from '@jund-fauz/j-kompact'
 import type {
   AsFormatted, AsFormula, AsUnformatted, Center, Header, Horizontal, Left, PasteConditionalFormatting, PasteDataValidation, PasteFormat, PasteFormula, PasteNoBorders, PasteNormal, PasteValues, Range, RangeAndSheet, Right, Sheet, Vertical
 } from './Z Type.ts'
+import type { GridRange } from './DS-Range.types.ts'
 
-export type ColumnType = string | number | string[] | number[]
-export type SingleRawRange = [number, ColumnType, RangeOptions?] | string
-export type RawRange = SingleRawRange | SingleRawRange[]
+export type RawRange = [number, ColumnType, RangeOptions?]
+export type RawRangeWithSheet = [string, number, ColumnType, RangeOptions?]
+export type SingleRange = RawRange | string | GridRange
+export type RangeType = SingleRange | SingleRange[]
 export type PasteType = typeof PasteNormal | typeof PasteValues | typeof PasteFormula | typeof PasteFormat | typeof PasteDataValidation | typeof PasteConditionalFormatting | typeof PasteNoBorders
 export type ValueRenderOption = typeof AsFormatted | typeof AsUnformatted | typeof AsFormula
 export type Stack = typeof Horizontal | typeof Vertical
 export type HorizontalAlignment = typeof Left | typeof Center | typeof Right
-export type SheetType = string | number | string[] | number[] | KArray<string | number>
+export type SingleColumnType = string | number | KString
+export type ColumnType = SingleColumnType | Array<SingleColumnType>
+export type SingleSheetType = string | number | KString
+export type SheetType = SingleSheetType | Array<SingleSheetType> | KArray<SingleSheetType>
 
 export type CustomRequest = {
   grant?: KArray<string> | null
 }
 
 export type RangeOptions = {
-  endColumn?: string | number,
+  endColumn?: SingleColumnType,
   endRow?: number,
   untilLastRow?: boolean,
   isLastHeader?: boolean,
@@ -41,8 +47,8 @@ export type ValuesOption = {
 }
 
 export type SpreadsheetManipulationOptions = {
-  requests?: KArray<any>,
-  valueRequests?: KArray<any>,
+  requests?: KArray<SheetsV4.Request>,
+  valueRequests?: KArray<SheetsV4.ValueRange>,
   customRequests?: any,
   except?: SheetType,
   batch?: number,
@@ -64,4 +70,24 @@ export type FindOptions = {
   matchCase?: boolean,
   regex?: boolean,
   includeFormula?: boolean
+}
+
+export type ColumnOptions = {
+  headerRow?: number,
+  isLastHeader?: boolean,
+  lastHeaders?: string | string[],
+  isLetter?: boolean,
+  unshiftCounts?: number,
+  assignKeyWith?: typeof Sheet | typeof Header | typeof Range | typeof RangeAndSheet,
+  withHeader?: boolean,
+  prefix?: string,
+  lastHeaderPrefix?: string,
+  sheet?: SingleSheetType,
+  headerOrder?: number
+}
+
+export type HeaderOptions = {
+  headerRow?: number,
+  unshiftCounts?: number,
+  sheet?: SingleSheetType
 }

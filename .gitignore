@@ -7,3 +7,4 @@ node_modules
 dist
 dist.parts
 .j-kompact
+tests/try.ts

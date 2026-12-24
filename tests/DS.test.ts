@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initObject } from '@jund-fauz/j-kompact'
+import { initKObject } from '@jund-fauz/j-kompact'
 import { toSheetsAPIColor } from '../src/DS-Color.ts'
 import { getColumnIndex, getColumnLetter, getColumnNum } from '../src/DS-Column.ts'
 import { toSpreadsheetDate } from '../src/DS-Date.ts'
@@ -65,7 +65,7 @@ describe('DS-Formula', () => {
 
 describe('DS-Payload', () => {
   it('builds the fields of a Sheets API request', () => {
-    expect(buildPayload(initObject({ sheets: initObject({ properties: ['title'] }) }))).toBe('sheets(properties(title))')
+    expect(buildPayload(initKObject({ sheets: initKObject({ properties: ['title'] }) }))).toBe('sheets(properties(title))')
     expect(buildPayload(fields().sheets().properties().title())).toBe('sheets(properties(title))')
     expect(buildPayload(fields().sheets().protectedRange().id().description().then())).toBe('sheets(protectedRanges(protectedRangeId,description))')
   })

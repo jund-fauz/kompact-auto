@@ -1,4 +1,4 @@
-import { initDate, toString, type KDate } from '@jund-fauz/j-kompact'
+import { initKDate, toString, type KDate } from '@jund-fauz/j-kompact'
 
 export class DSFormula {
   payload: string
@@ -8,7 +8,7 @@ export class DSFormula {
   }
 
   date(...data: Array<number | string | Date | KDate | { year?: number, month?: number | string, date?: number }>) {
-    const date = initDate(...(data as [any]))
+    const date = initKDate(...(data as [any]))
     return this.set(`DATE(${date.year}, ${date.month}, ${date.date})`)
   }
 

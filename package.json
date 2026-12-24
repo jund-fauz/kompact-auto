@@ -11,12 +11,13 @@
     "build": "bun scripts/build-gas.ts"
   },
   "dependencies": {
-    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@^0.4.1"
+    "@jund-fauz/google-apps-script-types": "npm:@jsr/jund-fauz__google-apps-script-types@^0.2.0"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/bun": "latest",
-    "@types/google-apps-script": "^2.0.13",
+    "@types/google-apps-script": "^2.0.19",
+    "@jund-fauz/j-kompact": "npm:@jsr/jund-fauz__j-kompact@0.10.0",
     "eslint": "^10.17.0",
     "ts-to-jsdoc": "^2.4.0",
     "typescript": "^7.0.2",

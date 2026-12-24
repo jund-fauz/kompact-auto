@@ -1,4 +1,4 @@
-import { array, initArray, initObject, isArray, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap, localize } from '@jund-fauz/j-kompact'
+import { array, initKArray, initKObject, isArray, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap, localize } from '@jund-fauz/j-kompact'
 
 /** Manipulasi Storage App Script */
 export class Storage {
@@ -20,9 +20,9 @@ export class Storage {
     }
     result = result.values()[0]
     if (isObject(result))
-      result = initObject(result)
+      result = initKObject(result)
     else if (isArray(result))
-      result = initArray(result)
+      result = initKArray(result)
     return result
   }
 
@@ -46,11 +46,11 @@ export class Storage {
 
   add(keys: any, values: any, options: { defaultWrapAs?: typeof object | typeof array | null } = {}): Storage {
     const { defaultWrapAs = null } = options
-    keys = initArray(keys)
+    keys = initKArray(keys)
     values = lazyWrap(values)
     let currentDatas = this.get(keys)
     if (!(currentDatas instanceof KObject))
-      currentDatas = initObject({ [keys[0]]: currentDatas })
+      currentDatas = initKObject({ [keys[0]]: currentDatas })
     keys.iterate((key: string, no: number) => {
       switch (currentDatas[key]?.constructor?.name) {
         case kArray:
@@ -79,7 +79,7 @@ export class Storage {
   }
 
   delete(...keys: Array<string | string[]>) {
-    initArray(keys, { flatting: true }).iterate(key => this.storage.deleteProperty(key as string))
+    initKArray(keys, { flatting: true }).iterate(key => this.storage.deleteProperty(key as string))
     return this
   }
 
