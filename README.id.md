@@ -41,7 +41,6 @@ MASTER.getColumnLetter(28)            // 'AB'
 ```
 
 - [Latar belakang](#latar-belakang)
-- [Versi](#versi)
 - [Instalasi](#instalasi)
 - [Request Builder](#request-builder)
 - [Payload](#payload)
@@ -76,13 +75,7 @@ Keputusan desain:
 
 Cakupan: library ini hanya berisi tooling generik. Tidak ada aturan bisnis, data, atau kredensial dari project mana pun yang memakainya.
 
-Linimasa (dari riwayat git): repository dibuat 2026-06-11, `v2.0.0` (rilis publik pertama) pada 2026-12-20.
-
-## Versi
-
-Library ini mengikuti [Semantic Versioning](https://semver.org). Setiap rilis adalah satu versi project Apps Script, dinamai sesuai nomor versinya (`v2.0.0`).
-
-Versi `v0.*` dan `v1.*` bersifat privat dan tidak pernah dirilis secara publik (versi sebelum `v1.0.0` dihitung sebagai `v0.*`). `v2.0.0` adalah rilis publik pertama: library ini dibangun ulang dengan TypeScript dan memakai j-kompact untuk utilitas JavaScript-nya.
+Linimasa (dari riwayat git): repository dibuat 2026-06-11, dibangun ulang dengan TypeScript dan j-kompact pada 2026-12-20.
 
 ## Instalasi
 
@@ -802,7 +795,7 @@ Menemukan bug, punya ide, atau melihat kesalahan di dokumentasi? [Buka issue](ht
 Sebelum membuka issue:
 
 1. Cari di [issue yang sudah ada](https://github.com/jund-fauz/kompact-auto/issues?q=is%3Aissue) supaya tidak dobel.
-2. Pastikan masalahnya masih terjadi di versi terbaru.
+2. Pastikan masalahnya masih terjadi di commit terbaru `main`.
 3. Untuk bug, sertakan potongan kode terkecil yang bisa memunculkannya dan pesan error lengkapnya.
 
 Issue boleh ditulis dalam bahasa Inggris atau bahasa Indonesia.

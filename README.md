@@ -41,7 +41,6 @@ MASTER.getColumnLetter(28)            // 'AB'
 ```
 
 - [Background](#background)
-- [Versioning](#versioning)
 - [Installation](#installation)
 - [Request Builder](#request-builder)
 - [Payload](#payload)
@@ -76,13 +75,7 @@ Design decisions:
 
 Scope: this library contains generic tooling only. It holds no business rules, data or credentials from any project that uses it.
 
-Timeline (from the git history): repository created on 2026-06-11, `v2.0.0` (the first public release) on 2026-12-20.
-
-## Versioning
-
-This library follows [Semantic Versioning](https://semver.org). Every release is a version of the Apps Script project, named after the version (`v2.0.0`).
-
-The `v0.*` and `v1.*` versions were private and were never released publicly (the versions before `v1.0.0` count as `v0.*`). `v2.0.0` is the first public release: the library is rebuilt on TypeScript and uses j-kompact for its JavaScript utilities.
+Timeline (from the git history): repository created on 2026-06-11, rebuilt on TypeScript with j-kompact on 2026-12-20.
 
 ## Installation
 
@@ -802,7 +795,7 @@ Found a bug, have an idea, or spotted a mistake in the docs? [Open an issue](htt
 Before opening one:
 
 1. Search the [existing issues](https://github.com/jund-fauz/kompact-auto/issues?q=is%3Aissue) to avoid duplicates.
-2. Check that the problem still happens with the latest version.
+2. Check that the problem still happens with the latest commit of `main`.
 3. For a bug, include the smallest code snippet that reproduces it and the full error message.
 
 Issues can be written in English or Bahasa Indonesia.
