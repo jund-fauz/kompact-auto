@@ -16,7 +16,9 @@
  *    `appsscript.json` and, when they exist locally, the private `Z Internal *.js` files (not in git).
  * 5. The build fails when a top-level `class`, `const`, `let` or `function` is declared twice,
  *    which Apps Script rejects or silently overrides.
- * 6. The `var`s of the files in `CHAINED_VARS` become one `var` chain (`var a = 1,\n\n  b = 2`),
+ * 6. The JSDoc types of `@jund-fauz/google-apps-script-types` (`SheetsV4.Color`) go back to the global names of
+ *    `@types/google-apps-script` (`GoogleAppsScript.Sheets.Schema.Color`): the built files import nothing.
+ * 7. The `var`s of the files in `CHAINED_VARS` become one `var` chain (`var a = 1,\n\n  b = 2`),
  *    after the other statements of the file.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -24,15 +26,18 @@ import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const jKompactVersion: string = JSON.parse(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
+const jKompactVersion: string = (JSON.parse as (text: string) => { version: string })(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
   jKompactDir = await downloadJKompact(jKompactVersion),
-  { buildGas } = await import(pathToFileURL(resolve(jKompactDir, 'scripts/build-gas.ts')).href),
+  { buildGas } = await import(pathToFileURL(resolve(jKompactDir, 'scripts/build-gas.ts')).href) as {
+    buildGas(options: { srcDir: string, outDir: string, header: string, skippedFiles?: string[], keepConst?: string[] }): Promise<string[]>
+  },
   outDir = 'dist',
   partsDir = 'dist.parts',
   // j-kompact file -> library file
   FILE_OF: Record<string, string> = {
     'Array.js': 'JS-Array.js',
     'Boolean.js': 'JS-Boolean.js',
+    'Collection.js': 'JS-Array.js',
     'Comparison.js': 'JS-Comparison.js',
     'Date.js': 'JS-Date.js',
     'Utilites.js': 'JS-Date.js',
@@ -51,6 +56,11 @@ const jKompactVersion: string = JSON.parse(readFileSync('node_modules/@jund-fauz
   },
   // Exported by a kompact-auto file, but not visible to the projects that use the library
   KEEP_CONST = ['CacheType'],
+  // Namespace of @jund-fauz/google-apps-script-types -> global namespace, for the JSDoc of the built files
+  GLOBAL_NAMESPACES: Record<string, string> = {
+    DriveV3: 'GoogleAppsScript.Drive_v3.Drive.V3.Schema',
+    SheetsV4: 'GoogleAppsScript.Sheets.Schema'
+  },
   // Built files whose top-level `var`s are written as one `var` chain
   CHAINED_VARS = ['Z Type.js'],
   header = `// Built from kompact-auto (src/) and j-kompact v${jKompactVersion}: edit the source, not this file.`
@@ -75,10 +85,11 @@ async function downloadJKompact(version: string): Promise<string> {
   if (!files.some(([path]) => path === '/scripts/build-gas.ts'))
     throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 0.4.0 or later)`)
   // JSR serves the imports of npm packages as `npm:name@range`, which Bun does not read: they go back to `name`.
+  // The `/* @ts-types=... */` it writes before some of them goes too: `buildGas()` only removes imports that start a line.
   // The checksum of every written file is kept in .checksums.json, to know which files are already there.
-  const unNpm = (code: string) => code.replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
+  const unNpm = (code: string) => code.replace(/^\/\* @ts-types=.*? \*\/ (?=import )/gm, '').replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
     checksumsFile = join(dir, '.checksums.json'),
-    written: Record<string, string> = existsSync(checksumsFile) ? JSON.parse(readFileSync(checksumsFile, 'utf8')) : {}
+    written: Record<string, string> = existsSync(checksumsFile) ? (JSON.parse as (text: string) => Record<string, string>)(readFileSync(checksumsFile, 'utf8')) : {}
   let downloaded = 0
   for (const [path, { checksum }] of files) {
     const file = join(dir, path)
@@ -247,8 +258,12 @@ for (const file of [...ownFiles.filter(isTypes), ...ownFiles.filter(file => !isT
 }
 
 mkdirSync(outDir, { recursive: true })
-for (const [file, parts] of files)
-  writeFileSync(join(outDir, file), `${header}\n${parts.join('\n')}`)
+for (const [file, parts] of files) {
+  let code = `${header}\n${parts.join('\n')}`
+  for (const [name, globalName] of Object.entries(GLOBAL_NAMESPACES))
+    code = code.replace(new RegExp(`\\b${name}\\.(?=[A-Z])`, 'g'), `${globalName}.`)
+  writeFileSync(join(outDir, file), code)
+}
 
 // 4. Files copied as they are
 const copied = readdirSync('src').filter(file => file.endsWith('.js'))
@@ -258,6 +273,8 @@ for (const file of copied) {
   copyFileSync(join('src', file), join(outDir, file))
 }
 copyFileSync('appsscript.json', join(outDir, 'appsscript.json'))
+// big.js (global `Big`), used by `sum({ needPrecision: true })` of j-kompact
+copyFileSync('node_modules/big.js/big.js', join(outDir, '0_Big.js'))
 const internal = readdirSync('.').filter(file => /^Z Internal .*\.js$/.test(file))
 for (const file of internal)
   copyFileSync(file, join(outDir, file))
@@ -271,7 +288,14 @@ for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort
     seen.set(name, `${kind} in ${file}`)
   }
 
-// 6. var chains
+// The built files have no module syntax, which Apps Script rejects
+for (const file of files.keys()) {
+  const leftover = readFileSync(join(outDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/^\s*(import|export)\b.*$/m)
+  if (leftover)
+    throw Error(`Module syntax left in ${file}: ${leftover[0].trim()}`)
+}
+
+// 7. var chains
 for (const file of CHAINED_VARS) {
   if (!files.has(file))
     throw Error(`${file} in CHAINED_VARS is not a built file`)
@@ -279,7 +303,7 @@ for (const file of CHAINED_VARS) {
 }
 
 rmSync(partsDir, { recursive: true, force: true })
-console.log(`Built ${files.size} files and copied ${copied.length + internal.length} into ${outDir}/` +
+console.log(`Built ${files.size} files and copied ${copied.length + internal.length + 1} into ${outDir}/` +
   (Object.keys(renamed).length ? `\n- renamed from j-kompact: ${Object.entries(renamed).map(([a, b]) => `${a} -> ${b}`).join(', ')}` : '') +
   (dropped.length ? `\n- dropped from j-kompact (kompact-auto's one is used): ${dropped.join(', ')}` : '') +
   (internal.length ? `\n- private files: ${internal.join(', ')}` : ''))

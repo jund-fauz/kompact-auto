@@ -60,6 +60,7 @@ describe('DS-Formula', () => {
   it('builds formulas', () => {
     expect(formula().date(2024, 3, 15).toString()).toBe('=DATE(2024, 3, 15)')
     expect(formula().set('SUM(A1:A3)').toString()).toBe('=SUM(A1:A3)')
+    expect(formula().set('SUM(A1:A3)').build()).toBe('=SUM(A1:A3)')
   })
 })
 

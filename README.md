@@ -212,7 +212,7 @@ Header rows and sheet sizes read to resolve ranges are kept in the object, so th
 
 | Method | Result |
 |---|---|
-| `selectSheet(sheet, except = null)` | Sets the selected sheets and returns the object. `sheet`: `MASTER.Daily` (`'1'` to `'31'`), `MASTER.DailyHelper` (`'H1'` to `'H31'`), `MASTER.Monthly` (the `shortMonths` array of j-kompact: `'JAN'` to `'DES'`, or `'JAN'` to `'DEC'` after `setLanguage('en')`; the selection **is** that array, so `except` also removes the names from `shortMonths`), `MASTER.Active` (the name of the active sheet of the active spreadsheet), `MASTER.All` (every sheet of the spreadsheet), or one or more sheet names: a string (split by `', '`), a number, or an array; the names become strings, empty ones and duplicates are removed. `except`: sheet names (a string is split by `', '`) removed from the selection. Logs `Menuju sheet <sheet>` (`Going to sheet <sheet>`). A selected name that is not a sheet of the spreadsheet logs `Sheet <names> tidak ada. SKIP.` (`Sheet <names> does not exist. SKIP.`) but stays in the selection. With `withLog`, also logs the sheet IDs (the first time) and the names that exist |
+| `selectSheet(sheet, except = null)` | Sets the selected sheets and returns the object. `sheet`: `MASTER.Daily` (`'1'` to `'31'`), `MASTER.DailyHelper` (`'H1'` to `'H31'`), `MASTER.Monthly` (the `shortMonths` array of j-kompact: `'JAN'` to `'DES'`, or `'JAN'` to `'DEC'` after `setLanguage('en')`; the selection **is** that array, so `except` also removes the names from `shortMonths`), `MASTER.Active` (the name of the active sheet of the active spreadsheet), `MASTER.All` (every sheet of the spreadsheet), or one or more sheet names: a string (split by `', '`), a number, or an array; the names become strings, empty ones and duplicates are removed. `except`: sheet names (a string is split by `', '`) removed from the selection. Logs `Menuju sheet <sheet>` (`Going to sheet <sheet>`). A selected name that is not a sheet of the spreadsheet logs `Sheet <names> tidak ada. SKIP.` (`Sheet <names> does not exist. SKIP.`) and is left out of the selection; before that, the sheets are read again, so a sheet made after they were cached is found. The same goes for the names in the `sheet` option of the other methods. When no name is left, the methods send nothing. With `withLog`, also logs the sheet IDs (the first time) and the names that exist |
 | `setHeaderRow(headerRow)` | Sets the header row of **every** selected sheet (in the `headerRow` property) and returns the object |
 | `selectedSheet()` | The active sheet (`SpreadsheetApp.getActiveSheet()`), kept in the object after the first call |
 | `selectedItems()` | An object of the active range of the active sheet: `{ sheet, range, startColumn, endColumn, startRow, endRow, value }`. `range` is the A1 notation; `startColumn` and `endColumn` are both the letter of the **first** column; `endRow` is the last row; `value` is the value of the top-left cell |
@@ -379,7 +379,7 @@ MASTER.buildPayload(MASTER.initObject({ sheets: MASTER.initObject({ properties: 
 
 | Function | Result |
 |---|---|
-| `buildPayload(payload)` | The `fields` string. A builder from `fields()`: its whole chain, from `sheets`. A `KObject`: `key(content)` for each key, joined by `','`, where the content (a `KObject` or an array) is built the same way; the value is read from the property, so a key named like a `KObject` member (`map`, `keys`, `get`, ...) does not work. An array: its items joined by `','`, a `KObject` item built first. A plain object or a string as a value is not supported (it throws a `TypeError`) |
+| `buildPayload(payload)` | The `fields` string. A builder from `fields()`: its whole chain, from `sheets`. A `KObject`: `key(content)` for each key, joined by `','`, where the content (a `KObject` or an array) is built the same way; any key works, also one named like a `KObject` member (`map`, `keys`, `get`, ...). An array: its items joined by `','`, a `KObject` item built first. A plain object or a string as a value is not supported (it throws a `TypeError`) |
 | `fields()` | A new builder. Its method `sheets()` starts the `sheets` part |
 
 Methods of the builder:
@@ -507,7 +507,7 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 | `date(...data)` | A **new** `DSFormula` whose payload is `DATE(year, month, date)` (the one-based month), from a date read with j-kompact's `initDate(...data)` in the time zone of the script. `data` is one of: nothing (today); `year, month, date?` (the month is one-based, a number, a numeric string or a month name such as `'JULI'` / `'JUL'`; a missing day is `1`); one number (a **timestamp** in milliseconds, not a year); a date string (`new Date(string)`); a `Date` or a `KDate`; or an object `{ year, month, date }`, where `year` (default: the current year), `month` (default: the current month; one-based, a number or a month name) and `date` (default: today's day of the month) can each be left out. The `DSFormula` it is called on is not changed |
 | `set(newPayload)` | A **new** `DSFormula` whose payload is `newPayload` (written without `=`). The `DSFormula` it is called on is not changed |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. An empty payload gives `'='` |
-| `build()` | Calls the global `toString(undefined)` of j-kompact (`JSON.stringify(undefined)`), so it always returns `undefined`; it does not use the formula. Use `toString()` to get the formula |
+| `build()` | The formula with `=`, the same as `toString()` (used by `setValues()`) |
 
 ## Events and session
 
@@ -685,7 +685,16 @@ MASTER.resetCache()       // the next getFileIdByName('Sales 2026') asks Drive a
 
 ## j-kompact
 
-The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initArray`, `initObject`, `initDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
+The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.16.0) 0.16.0: `initArray`, `initObject`, `initDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.16.0](https://jsr.io/@jund-fauz/j-kompact@0.16.0). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
+
+The values of a `KObject` (from `column()` with `withHeader`, `values()` with `assignKeyWith`, `getFileIdsIn()` with `withName`, `initStorage().get()`, ...) are read with `get()` or from `object`; since j-kompact 0.12.0 the keys are not properties:
+
+```js
+const columns = request.column(['Total', 'Unit Price'], { withHeader: true })
+columns.get('unitPrice')    // 6
+columns.object.unitPrice    // 6
+columns.unitPrice           // undefined
+```
 
 kompact-auto changes one thing: `initString()` returns the `KString` of kompact-auto, which has every method of the `KString` of j-kompact plus `searchFile()`:
 
@@ -781,6 +790,7 @@ The prefix of a file name tells its platform.
 | `F-Permission` | `syncRoles`: copies the permissions of a file |
 | `GAS-API` | `response`, `successResponse`, `failResponse`, `getPayload`: web app responses |
 | `GAS-Storage` | `initStorage`: script and user properties |
+| `0_Big` | [big.js](https://github.com/MikeMcl/big.js), copied as it is: exact decimal numbers, used by `sum({ needPrecision: true })` of a `KArray` or `KObject` |
 | `JS-*` | The j-kompact utilities; `initString` adds `searchFile()` (the Drive ID of a file name) |
 | `T-Connection` | `test`: checks that the library is connected |
 | `Z Type` | Constants: request types, Sheets API options, filter conditions, `Regex`, ... |

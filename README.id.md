@@ -212,7 +212,7 @@ Baris header dan ukuran sheet yang dibaca untuk memproses range disimpan di obje
 
 | Method | Hasil |
 |---|---|
-| `selectSheet(sheet, except = null)` | Mengatur sheet terpilih lalu mengembalikan object-nya. `sheet`: `MASTER.Daily` (`'1'` sampai `'31'`), `MASTER.DailyHelper` (`'H1'` sampai `'H31'`), `MASTER.Monthly` (array `shortMonths` dari j-kompact: `'JAN'` sampai `'DES'`, atau `'JAN'` sampai `'DEC'` setelah `setLanguage('en')`; pilihannya **adalah** array itu, jadi `except` juga menghapus nama itu dari `shortMonths`), `MASTER.Active` (nama sheet aktif di spreadsheet yang aktif), `MASTER.All` (semua sheet di spreadsheet), atau satu atau beberapa nama sheet: string (dipecah dengan `', '`), angka, atau array; namanya diubah jadi string, yang kosong dan yang ganda dihapus. `except`: nama sheet (string dipecah dengan `', '`) yang dikeluarkan dari pilihan. Mencetak log `Menuju sheet <sheet>` (`Going to sheet <sheet>`). Nama terpilih yang bukan sheet di spreadsheet itu mencetak log `Sheet <names> tidak ada. SKIP.` (`Sheet <names> does not exist. SKIP.`) tapi tetap ada di pilihan. Dengan `withLog`, juga mencetak ID sheet (pertama kali) dan nama yang ada |
+| `selectSheet(sheet, except = null)` | Mengatur sheet terpilih lalu mengembalikan object-nya. `sheet`: `MASTER.Daily` (`'1'` sampai `'31'`), `MASTER.DailyHelper` (`'H1'` sampai `'H31'`), `MASTER.Monthly` (array `shortMonths` dari j-kompact: `'JAN'` sampai `'DES'`, atau `'JAN'` sampai `'DEC'` setelah `setLanguage('en')`; pilihannya **adalah** array itu, jadi `except` juga menghapus nama itu dari `shortMonths`), `MASTER.Active` (nama sheet aktif di spreadsheet yang aktif), `MASTER.All` (semua sheet di spreadsheet), atau satu atau beberapa nama sheet: string (dipecah dengan `', '`), angka, atau array; namanya diubah jadi string, yang kosong dan yang ganda dihapus. `except`: nama sheet (string dipecah dengan `', '`) yang dikeluarkan dari pilihan. Mencetak log `Menuju sheet <sheet>` (`Going to sheet <sheet>`). Nama terpilih yang bukan sheet di spreadsheet itu mencetak log `Sheet <names> tidak ada. SKIP.` (`Sheet <names> does not exist. SKIP.`) dan dikeluarkan dari pilihan; sebelumnya daftar sheet dibaca ulang, jadi sheet yang dibuat setelah daftarnya masuk cache tetap ditemukan. Hal yang sama berlaku untuk nama di opsi `sheet` pada method lain. Kalau tidak ada nama yang tersisa, method-nya tidak mengirim apa pun. Dengan `withLog`, juga mencetak ID sheet (pertama kali) dan nama yang ada |
 | `setHeaderRow(headerRow)` | Mengatur baris header **semua** sheet terpilih (di properti `headerRow`) lalu mengembalikan object-nya |
 | `selectedSheet()` | Sheet yang aktif (`SpreadsheetApp.getActiveSheet()`), disimpan di object setelah panggilan pertama |
 | `selectedItems()` | Object berisi range aktif di sheet aktif: `{ sheet, range, startColumn, endColumn, startRow, endRow, value }`. `range` adalah notasi A1; `startColumn` dan `endColumn` sama-sama huruf kolom **pertama**; `endRow` adalah baris terakhir; `value` adalah value cell kiri atas |
@@ -379,7 +379,7 @@ MASTER.buildPayload(MASTER.initObject({ sheets: MASTER.initObject({ properties: 
 
 | Fungsi | Hasil |
 |---|---|
-| `buildPayload(payload)` | String `fields`. Builder dari `fields()`: seluruh rangkaiannya, mulai dari `sheets`. `KObject`: `key(isi)` untuk setiap key, digabung dengan `','`, dengan isi (`KObject` atau array) disusun dengan cara yang sama; value dibaca dari propertinya, jadi key yang namanya sama dengan member `KObject` (`map`, `keys`, `get`, ...) tidak bisa dipakai. Array: item-itemnya digabung dengan `','`, item `KObject` disusun lebih dulu. Object biasa atau string sebagai value tidak didukung (menghasilkan `TypeError`) |
+| `buildPayload(payload)` | String `fields`. Builder dari `fields()`: seluruh rangkaiannya, mulai dari `sheets`. `KObject`: `key(isi)` untuk setiap key, digabung dengan `','`, dengan isi (`KObject` atau array) disusun dengan cara yang sama; semua key bisa dipakai, termasuk yang namanya sama dengan member `KObject` (`map`, `keys`, `get`, ...). Array: item-itemnya digabung dengan `','`, item `KObject` disusun lebih dulu. Object biasa atau string sebagai value tidak didukung (menghasilkan `TypeError`) |
 | `fields()` | Builder baru. Method `sheets()`-nya memulai bagian `sheets` |
 
 Method builder:
@@ -507,7 +507,7 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 | `date(...data)` | `DSFormula` **baru** dengan payload `DATE(year, month, date)` (bulan mulai dari 1), dari tanggal yang dibaca dengan `initDate(...data)` milik j-kompact dalam zona waktu script. `data` berupa salah satu dari: tanpa argumen (hari ini); `year, month, date?` (bulan mulai dari 1, berupa angka, string angka, atau nama bulan seperti `'JULI'` / `'JUL'`; hari yang tidak diisi jadi `1`); satu angka (**timestamp** dalam milidetik, bukan tahun); string tanggal (`new Date(string)`); `Date` atau `KDate`; atau object `{ year, month, date }`, yang `year` (default: tahun sekarang), `month` (default: bulan sekarang; mulai dari 1, angka atau nama bulan), dan `date` (default: tanggal hari ini) masing-masing boleh tidak diisi. `DSFormula` yang dipanggil tidak berubah |
 | `set(newPayload)` | `DSFormula` **baru** dengan payload `newPayload` (ditulis tanpa `=`). `DSFormula` yang dipanggil tidak berubah |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. Payload kosong menghasilkan `'='` |
-| `build()` | Memanggil `toString(undefined)` global milik j-kompact (`JSON.stringify(undefined)`), jadi selalu mengembalikan `undefined`; formulanya tidak dipakai. Pakai `toString()` untuk mendapatkan formula |
+| `build()` | Formula dengan `=`, sama dengan `toString()` (dipakai `setValues()`) |
 
 ## Event dan sesi
 
@@ -685,7 +685,16 @@ MASTER.resetCache()       // getFileIdByName('Sales 2026') berikutnya bertanya l
 
 ## j-kompact
 
-File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.4.1) 0.4.1: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.4.1](https://jsr.io/@jund-fauz/j-kompact@0.4.1). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
+File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.16.0) 0.16.0: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.16.0](https://jsr.io/@jund-fauz/j-kompact@0.16.0). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
+
+Nilai `KObject` (dari `column()` dengan `withHeader`, `values()` dengan `assignKeyWith`, `getFileIdsIn()` dengan `withName`, `initStorage().get()`, ...) dibaca dengan `get()` atau dari `object`; sejak j-kompact 0.12.0 key-nya bukan properti:
+
+```js
+const columns = request.column(['Total', 'Unit Price'], { withHeader: true })
+columns.get('unitPrice')    // 6
+columns.object.unitPrice    // 6
+columns.unitPrice           // undefined
+```
 
 kompact-auto mengubah satu hal: `initString()` mengembalikan `KString` milik kompact-auto, yang punya semua method `KString` j-kompact ditambah `searchFile()`:
 
@@ -781,6 +790,7 @@ Prefix nama file menunjukkan platformnya.
 | `F-Permission` | `syncRoles`: menyalin izin sebuah file |
 | `GAS-API` | `response`, `successResponse`, `failResponse`, `getPayload`: respons web app |
 | `GAS-Storage` | `initStorage`: script properties dan user properties |
+| `0_Big` | [big.js](https://github.com/MikeMcl/big.js), disalin apa adanya: angka desimal yang tepat, dipakai `sum({ needPrecision: true })` milik `KArray` atau `KObject` |
 | `JS-*` | Utilitas j-kompact; `initString` menambahkan `searchFile()` (ID Drive dari nama file) |
 | `T-Connection` | `test`: mengecek library sudah tersambung |
 | `Z Type` | Konstanta: tipe request, opsi Sheets API, kondisi filter, `Regex`, ... |
