@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to file a bug! Please fill in the details below — the
-        version, setup, and logs make a huge difference for triage.
+        commit, setup, and logs make a huge difference for triage.
 
         ⚠️ **This issue is public.** Do not include script IDs, email addresses,
         file IDs, or other private data, and do not report security vulnerabilities here.
@@ -17,14 +17,14 @@ body:
       options:
         - label: I searched existing issues and this isn't a duplicate
           required: true
-        - label: I'm on the latest version (or noted my version below)
+        - label: I'm on the latest commit of main (or noted my commit below)
           required: true
   - type: input
-    id: version
+    id: commit
     attributes:
-      label: kompact-auto version
-      description: e.g. v2.0.0 (the library version in your project) or a commit SHA
-      placeholder: "v2.0.0"
+      label: kompact-auto commit
+      description: The commit SHA you built from (git rev-parse --short HEAD)
+      placeholder: "575a5ac"
     validations:
       required: true
   - type: dropdown
