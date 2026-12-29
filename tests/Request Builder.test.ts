@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initArray, type KArray } from '@jund-fauz/j-kompact'
 import { createGasMock, defaultData } from './gas-mock.ts'
 import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
-import type { SheetType, SpreadsheetManipulationOptions } from '../src/DS-Request Builder.types.ts'
+import type { CopyPasteOptions, RangeType, SheetType, SpreadsheetManipulationOptions } from '../src/DS-Request Builder.types.ts'
 import { formula } from '../src/DS-Formula.ts'
 import { Column, Get, Header, Protection, Row, Sheet } from '../src/Z Type.ts'
 
@@ -210,5 +210,54 @@ describe('writing (requests and run)', () => {
   it('logs an empty run', () => {
     expect(request().run()).toEqual([])
     expect(mock.logs).toContain('Request kosong, tidak ada yang perlu dieksekusi')
+  })
+})
+
+describe('copyPaste', () => {
+  const names = ['GRAB OVO', 'SHEET-0']
+  const skipped = 'Jumlah target range & sumber range tidak sama. SKIP.'
+  const copies = (range: RangeType, options: CopyPasteOptions = {}) => {
+    const data = defaultData()
+    names.forEach((name, no) => data.sheets[name] = { sheetId: 10 + no, values: [['Nama', 'Umur', 'Kota']] })
+    mock.set(data)
+    const cell = (grid?: SheetsV4.GridRange) => `${names[grid!.sheetId! - 10]}!${'ABCDEF'[grid!.startColumnIndex!]}`
+    return [...request(names.join(', ')).copyPaste(range, options).requests]
+      .map(({ copyPaste }) => `${cell(copyPaste!.source)} > ${cell(copyPaste!.destination)}`)
+  }
+
+  it('copies to the same range of the other sheets without targetRange', () => {
+    expect(copies('A2:A3')).toEqual(['GRAB OVO!A > SHEET-0!A'])
+    expect(copies('A2:A3', { sourceSheet: 'SHEET-0' })).toEqual(['SHEET-0!A > GRAB OVO!A'])
+  })
+
+  it('copies within each selected sheet with only targetRange', () => {
+    expect(copies('A2:A10', { targetRange: 'C2' })).toEqual(['GRAB OVO!A > GRAB OVO!C', 'SHEET-0!A > SHEET-0!C'])
+    expect(copies([2, 'Nama', { untilLastRow: true }], { targetRange: [2, 'Kota'] }))
+      .toEqual(['GRAB OVO!A > GRAB OVO!C', 'SHEET-0!A > SHEET-0!C'])
+    expect(copies(['A2:A3', 'B2:B3'], { targetRange: ['C2:C3', 'D2:D3'] }))
+      .toEqual(['GRAB OVO!A > GRAB OVO!C', 'GRAB OVO!B > GRAB OVO!D', 'SHEET-0!A > SHEET-0!C', 'SHEET-0!B > SHEET-0!D'])
+  })
+
+  it('skips different range counts within the same sheets', () => {
+    expect(copies('A1', { targetRange: ['C1', 'D1'] })).toEqual([])
+    expect(mock.logs).toContain(skipped)
+    expect(copies([2, ['Nama', 'Umur']], { targetRange: [2, 'Kota'] })).toEqual([])
+  })
+
+  it('pastes one range many times within one sheet', () => {
+    expect(copies('A1', { targetRange: ['C1', 'D1'], sourceSheet: 'GRAB OVO', targetSheet: 'GRAB OVO' }))
+      .toEqual(['GRAB OVO!A > GRAB OVO!C', 'GRAB OVO!A > GRAB OVO!D'])
+    expect(mock.logs).not.toContain(skipped)
+  })
+
+  it('leaves the source sheet out of the targets when sourceSheet is given', () => {
+    expect(copies('A2:A3', { targetRange: 'C2:C3', sourceSheet: 'GRAB OVO' })).toEqual(['GRAB OVO!A > SHEET-0!C'])
+    expect(copies('A2:A3', { targetRange: 'C2:C3', sourceSheet: 'GRAB OVO', targetSheet: names }))
+      .toEqual(['GRAB OVO!A > GRAB OVO!C', 'GRAB OVO!A > SHEET-0!C'])
+  })
+
+  it('uses the source ranges again in turn', () => {
+    expect(copies(['A1', 'B1'], { targetRange: ['C1', 'D1', 'E1', 'F1'], sourceSheet: 'GRAB OVO', targetSheet: 'SHEET-0' }))
+      .toEqual(['GRAB OVO!A > SHEET-0!C', 'GRAB OVO!B > SHEET-0!D', 'GRAB OVO!A > SHEET-0!E', 'GRAB OVO!B > SHEET-0!F'])
   })
 })
