@@ -1,5 +1,8 @@
 # kompact-auto
 
+- **JANGAN mengubah file sebelum pengguna menyuruh dengan jelas** (mis. "terapkan", "kerjain", "benerin", "gas").
+  - Pertanyaan ("klo skrg?", "knp bs gitu?") dan rencana ("gw mau bikin ...") BUKAN perintah mengedit: jawab, tunjukkan potongan kodenya di chat, lalu tunggu. Ini termasuk README, tes, dan file sementara di dalam repo.
+  - Pengguna sering sedang mengedit file yang sama. Cek `git status` dan `git diff` sebelum mengedit; perubahan yang belum di-commit adalah milik pengguna dan tidak boleh ditimpa, dibuang, atau di-restore tanpa izin.
 - Ini satu-satunya tempat mengedit library Apps Script `MASTER` (folder master-library tidak diedit lagi).
 - Hasil build (`bun run build` → `dist/`) harus sama dengan master-library: satu folder berisi semua file JS dengan nama file master (`JS-Array.js`, `DS-Range.js`, `Z Type.js`, ...).
 - Kode umum (JS-*, GAS-Functionality, tipe dasar di Z Type) berasal dari j-kompact, yang dipasang dari **JSR** (`@jund-fauz/j-kompact` = `npm:@jsr/jund-fauz__j-kompact`, registry di `.npmrc`). Ubah di j-kompact, rilis ke JSR, lalu naikkan versinya di `package.json` sini (`bun install`).
