@@ -547,7 +547,7 @@ export class SpreadsheetManipulation {
             metadatas[columnIndex] = bgColorData[realIndex]?.rowData || []
           })
         }
-        ;(values as KArray<CellValue[]>).change((rowData, row) => {
+        (values as KArray<CellValue[]>).change((rowData, row) => {
           let isHidden = false
           for (const columnIndex in keysOf(specsMap)) {
             const realIndex = Number(columnIndex) - columns[0][0] + 1,
@@ -574,12 +574,12 @@ export class SpreadsheetManipulation {
           rowMetadata = isAll && stack === Vertical
             ? sheetsData.map((data: SheetsV4.GridData) => data.rowMetadata || []).flat(1)
             : sheetsData[0].rowMetadata || []
-          ;(values as KArray<CellValue[] | CellValue>).change((_, index) => {
-            const isNotHidden = !rowMetadata?.[index]?.hiddenByFilter
-            if (withRows)
-              rowProcess(!isNotHidden, index)
-            return isNotHidden
-          })
+            ; (values as KArray<CellValue[] | CellValue>).change((_, index) => {
+              const isNotHidden = !rowMetadata?.[index]?.hiddenByFilter
+              if (withRows)
+                rowProcess(!isNotHidden, index)
+              return isNotHidden
+            })
         } catch (e) {
           rowMetadata = []
         }
@@ -1055,24 +1055,33 @@ export class SpreadsheetManipulation {
 
   /**
    * Menyalin range dari sourceSheet ke targetSheet dengan pasteType tertentu (format/formula/normal).
+   *
+   * Catatan: kalau `range` memakai nama header, pastikan semua sheet terpilih punya header itu. Sheet yang tidak punya
+   * dilewati sebagai sumber, dan kalau sumbernya tersisa 1, `targetRange` di sheet itu terisi data dari sheet lain.
    */
   copyPaste(range: RangeType, options: CopyPasteOptions = {}): SpreadsheetManipulation {
     const {
       pasteType = PasteNormal,
-      sourceSheet = this.sheet.get(1) as string,
-      targetSheet = this.sheet.filter(name => name !== sourceSheet),
-      targetRange = null
-    } = options,
+      targetRange = null,
+      sourceSheet = targetRange ? this.sheet : this.sheet.get(1) as string,
+      targetSheet = targetRange && !options.sourceSheet ? this.sheet : this.sheet.filter(name => name !== sourceSheet),
+    } = options
+    const
       sourceRanges = this.processRange(range, { sheet: sourceSheet }),
       targetRanges = this.processRange(targetRange ?? sourceRanges, { sheet: targetSheet })
     log({ sourceSheet, targetSheet })
     if (!sourceRanges.length)
       return this
     const sameLength = sourceRanges.length === targetRanges.length
+    if (sourceRanges.length > 1 && !sameLength && sameWith(sourceSheet, targetSheet)) {
+      log(localize({ id: 'Jumlah target range & sumber range tidak sama. SKIP.', en: 'Count of target range(s) and source range(s) is different. SKIP.' }))
+      return this
+    }
     let sourceIndex = 0
     return this.addRequests(targetRanges.map((rangeWithSheet, no) => {
-      const [sourceSheet, sourceRange] = (sameLength ? sourceRanges[no] : (sourceRanges[sourceIndex++] ?? sourceRanges[(sourceIndex = 0)])).split('!'),
+      const [sourceSheet, sourceRange] = (sameLength ? sourceRanges[no] : (sourceRanges[sourceIndex] ?? sourceRanges[(sourceIndex = 0)])).split('!'),
         [targetSheet, targetRange] = rangeWithSheet.split('!')
+      sourceIndex++
       return {
         copyPaste: {
           source: this.toGridRange(sourceSheet, sourceRange),
@@ -1118,31 +1127,31 @@ export class SpreadsheetManipulation {
     if (type === Sheet) {
       const excluded = lazyWrap(except) as Array<SingleSheetType | null>,
         add = (sheet: string) => ({
-        updateSheetProperties: {
-          properties: {
-            sheetId: keysOf(this.sheetId)[sheet],
-            hidden: !view
-          },
-          fields: 'hidden'
-        }
-      })
+          updateSheetProperties: {
+            properties: {
+              sheetId: keysOf(this.sheetId)[sheet],
+              hidden: !view
+            },
+            fields: 'hidden'
+          }
+        })
       return this.addRequests(this.sheet.filter(sheet => !excluded.includes(sheet)).map(add))
     } else {
       const startIndex = (type === Column && typeof columnOrRow === 'string' ? getColumnNum(columnOrRow) : columnOrRow as number) - 1,
         add = (sheet: string) => ({
-        updateDimensionProperties: {
-          range: {
-            sheetId: keysOf(this.sheetId)[sheet],
-            dimension: type,
-            startIndex,
-            endIndex: startIndex + count
-          },
-          properties: {
-            hiddenByUser: !view
-          },
-          fields: 'hiddenByUser'
-        }
-      })
+          updateDimensionProperties: {
+            range: {
+              sheetId: keysOf(this.sheetId)[sheet],
+              dimension: type,
+              startIndex,
+              endIndex: startIndex + count
+            },
+            properties: {
+              hiddenByUser: !view
+            },
+            fields: 'hiddenByUser'
+          }
+        })
       return this.addRequests(this.sheet.map(add))
     }
   }
@@ -1346,7 +1355,7 @@ export class SpreadsheetManipulation {
       log(localize({ id: 'Mengunci range / sheet', en: 'Locking the range / sheet' }), range)
     }
 
-    ;(ranges ?? this.sheet).forEach(range => protect(range))
+    (ranges ?? this.sheet).forEach(range => protect(range))
 
     this.addRequests(
       deleteConfig.map(id => ({
@@ -1725,22 +1734,22 @@ export class SpreadsheetManipulation {
     if (isTypeOf('string', processedRange)) {
       let stringProcessedRange = processedRange as KArray<string>
       if (withoutSheet) return stringProcessedRange as ProcessedRange<Input>
-        /**
-         * TODO: Bug di dalam percabangan ranges.map
-         */
-//      stringProcessedRange = stringProcessedRange.map(range => {
-        // if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
-        //   const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
-        //   range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
-        // }
-//        return range
-//      })
+      /**
+       * TODO: Bug di dalam percabangan ranges.map
+       */
+      //      stringProcessedRange = stringProcessedRange.map(range => {
+      // if (isString(range) && /[^A-Z:!\d]/.test(range as string)) {
+      //   const namedRange: GridRange = this.namedRanges()?.find(namedRange => namedRange.name === range)?.range as GridRange
+      //   range = namedRange ? toA1Notation(this.sheetId.keyOf(namedRange.sheetId), namedRange) : '#SKIP#'
+      // }
+      //        return range
+      //      })
       return processedSheet.flatMap(sheet =>
         stringProcessedRange.map(range =>
           range?.includes('!')
             ? range.split('!')[0] === sheet
               ? range
-              : range.replace(/^[a-zA-Z1-9]+!/, `${sheet}!`)
+              : range.split('!').map((value, no) => no === 0 ? sheet : value).join('!')
             : `${sheet}!${range}`
         )
       ) as ProcessedRange<Input>
@@ -1812,10 +1821,10 @@ export class SpreadsheetManipulation {
         if (this.withLog)
           log(range)
         const options = range.at(-1) as RangeOptions,
-            sheet = range[0] as string,
-            startRow = range[1] as number,
-            startColumn = range[2] as ColumnType,
-            sheetHeaders = headers && keysOf(headers)[sheet]
+          sheet = range[0] as string,
+          startRow = range[1] as number,
+          startColumn = range[2] as ColumnType,
+          sheetHeaders = headers && keysOf(headers)[sheet]
         let {
           endColumn = null,
           endRow = null,
@@ -1829,44 +1838,44 @@ export class SpreadsheetManipulation {
         if (isAllArray(startColumn, endColumn) && (startColumn as SingleColumnType[])?.length < usedEndColumn?.length)
           throw Error(localize({ id: `Tidak valid. Jumlah endColumns lebih banyak dari startColumns.`, en: `Not valid. There are more endColumns than startColumns.` }))
         const wrappedStartColumn = lazyWrap(startColumn) as Array<SingleColumnType>,
-            wrappedEndColumn = lazyWrap(endColumn) as Array<SingleColumnType>,
-            process = (column: SingleColumnType, no: number) => {
-          if (column instanceof String)
-            column = column.toString()
-          const startColumnNum = typeof column === 'string'
-            ? (isLastHeader
-              ? sheetHeaders?.lastIndexOf(column)
-              : sheetHeaders?.findIndexInOrder(header => header === column, headerOrder))! + 1
-            : column || lastColumns[sheet]
-          if (!startColumnNum) {
-            log('DEBUG: sheet:', sheet, 'column=', column, 'headers=', sheetHeaders, 'startColumnNum=', startColumnNum)
-            log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
-            return `${sheet}!#SKIP#`
-          }
-          let startColumn = getColumnLetter(startColumnNum),
-            result = `${sheet}!${startColumn}${startRow || lastRows[sheet]}`
-          let endColumnLocal = wrappedEndColumn[no]
-          if (endColumnLocal != null) {
-            if (endColumnLocal instanceof String)
-              endColumnLocal = endColumnLocal.toString()
-            const endColumnNum = typeof endColumnLocal === 'string'
+          wrappedEndColumn = lazyWrap(endColumn) as Array<SingleColumnType>,
+          process = (column: SingleColumnType, no: number) => {
+            if (column instanceof String)
+              column = column.toString()
+            const startColumnNum = typeof column === 'string'
               ? (isLastHeader
-                ? sheetHeaders?.lastIndexOf(endColumnLocal)
-                : sheetHeaders?.findIndexInOrder(header => header === endColumnLocal, headerOrder))! + 1
-              : endColumnLocal || lastColumns[sheet]
-            if (!endColumnNum) {
-              log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
+                ? sheetHeaders?.lastIndexOf(column)
+                : sheetHeaders?.findIndexInOrder(header => header === column, headerOrder))! + 1
+              : column || lastColumns[sheet]
+            if (!startColumnNum) {
+              log('DEBUG: sheet:', sheet, 'column=', column, 'headers=', sheetHeaders, 'startColumnNum=', startColumnNum)
+              log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
               return `${sheet}!#SKIP#`
             }
-            endColumnLocal = getColumnLetter(endColumnNum)
-          } else if (columnCount)
-            endColumnLocal = getColumnLetter(startColumnNum + columnCount - 1)
-          if (untilLastRow || endColumnLocal || endRow || rowCount)
-            result += `:${endColumnLocal || startColumn}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
-          if (this.withLog)
-            log(result)
-          return result
-        }
+            let startColumn = getColumnLetter(startColumnNum),
+              result = `${sheet}!${startColumn}${startRow || lastRows[sheet]}`
+            let endColumnLocal = wrappedEndColumn[no]
+            if (endColumnLocal != null) {
+              if (endColumnLocal instanceof String)
+                endColumnLocal = endColumnLocal.toString()
+              const endColumnNum = typeof endColumnLocal === 'string'
+                ? (isLastHeader
+                  ? sheetHeaders?.lastIndexOf(endColumnLocal)
+                  : sheetHeaders?.findIndexInOrder(header => header === endColumnLocal, headerOrder))! + 1
+                : endColumnLocal || lastColumns[sheet]
+              if (!endColumnNum) {
+                log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
+                return `${sheet}!#SKIP#`
+              }
+              endColumnLocal = getColumnLetter(endColumnNum)
+            } else if (columnCount)
+              endColumnLocal = getColumnLetter(startColumnNum + columnCount - 1)
+            if (untilLastRow || endColumnLocal || endRow || rowCount)
+              result += `:${endColumnLocal || startColumn}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
+            if (this.withLog)
+              log(result)
+            return result
+          }
         return wrappedStartColumn.map(process)
       }) as KArray<string>
 
@@ -1889,7 +1898,7 @@ export class SpreadsheetManipulation {
    */
   toGridRange(sheet: SingleSheetType, range: RangeType): GridRange {
     let sheetName = (isString(sheet) ? sheet : this.sheetId.keyOf(sheet)) as KString,
-        sheetId = (isString(sheet) ? keysOf(this.sheetId)[sheet.toString()] : sheet) as number
+      sheetId = (isString(sheet) ? keysOf(this.sheetId)[sheet.toString()] : sheet) as number
     if (!isString(range))
       range = this.processRange(range as RangeType, { sheet: sheetName })[0]
     return editRange(range).toGrid(sheetId)
