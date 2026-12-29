@@ -5,7 +5,7 @@ argument-hint: "[what changed, optional]"
 
 Deliver the current changes of `jund-fauz/kompact-auto`: update the README, add the tests, push, open the pull request and merge it. Context from the user: `$ARGUMENTS` (default: determine it yourself from the changes since `origin/main`).
 
-Typing `/deliver` is the permission to edit the README and the tests, commit, push, open the pull request and merge it. It is **not** permission to change `src/`, to bump a version, or to make a breaking change.
+Typing `/deliver` is the permission to edit the README and the tests, commit, push, open the pull request and merge it. It is **not** permission to change `src/` or to make a breaking change.
 
 ## 1. Check the state
 
@@ -49,5 +49,5 @@ Typing `/deliver` is the permission to edit the README and the tests, commit, pu
 
 - A merge that changes the source starts `push-gas.yml`, which pushes to the Apps Script project of the `GAS_SCRIPT_ID` secret. Watch that run: `gh run list --workflow push-gas.yml --limit 1`, then `gh run watch <id> --exit-status`.
 - If it fails, read the log (`gh run view <id> --log-failed`) and report it. Do not rerun it or push a fix without asking.
-- Do not make a version of the Apps Script project, a tag or a release: those are made by hand.
+- This repository has no versions and no releases: do not add a version number, a tag or a release.
 - Report the pull request link, the merge commit and the result of the run.
