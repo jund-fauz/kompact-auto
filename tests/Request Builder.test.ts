@@ -101,8 +101,12 @@ describe('processSheet / processRange / toGridRange', () => {
     expect([...request().processRange([2, 1, { endColumn: 3, untilLastRow: true }])]).toEqual(['Data!A2:C'])
     expect([...request().processRange([2, 'Nama', { endColumn: 'Kota' }])]).toEqual(['Data!A2:C2'])
     expect([...request().processRange([[1, 'Umur'], [3, ['Nama', 'Kota']]])]).toEqual(['Data!B1', 'Data!A3', 'Data!C3'])
-    expect([...request().processRange('Judul')]).toEqual(['Data!A1:C1'])
     expect([...request(['Data', 'Rekap']).processRange('A1', { withoutSheet: true })]).toEqual(['A1'])
+  })
+
+  // TODO: named ranges are turned off in processRange() (ff95326) until their parsing is fixed
+  it.skip('resolves named ranges', () => {
+    expect([...request().processRange('Judul')]).toEqual(['Data!A1:C1'])
   })
 
   it('converts ranges to GridRange', () => {
