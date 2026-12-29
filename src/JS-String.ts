@@ -11,6 +11,6 @@ export class KString<T extends string = string> extends BaseKString<T> {
   }
 }
 
-export function initString(value: any): KString {
+export function initString(value: string | number | boolean | Date | String): KString {
   return new KString(value)
 }

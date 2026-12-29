@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { KArray, KObject, KString as JKompactKString, object } from '@jund-fauz/j-kompact'
 import { initStorage } from '../src/GAS-Storage.ts'
 import { initString, KString } from '../src/JS-String.ts'
+import type { JsonValue } from '../src/GAS-API.types.ts'
 
 function properties(values: Record<string, string> = {}) {
   return {
@@ -19,7 +20,7 @@ describe('Storage', () => {
     expect(storage.get('a')).toBeInstanceOf(KObject)
     expect(storage.get('b')).toBeInstanceOf(KArray)
     expect(storage.get('c')).toBe(2)
-    expect(storage.get('a', 'c').object).toEqual({ a: { x: 1 }, c: 2 })
+    expect((storage.get('a', 'c') as KObject<JsonValue>).object).toEqual({ a: { x: 1 }, c: 2 })
   })
 
   it('sets, adds and deletes values', () => {
@@ -38,13 +39,13 @@ describe('Storage', () => {
 
 describe('KString', () => {
   it('extends the KString of j-kompact with searchFile', () => {
-    const list = vi.fn(() => ({ files: [{ id: 'file-id' }] }))
+    const list = vi.fn((_options: { q: string }) => ({ files: [{ id: 'file-id' }] }))
     vi.stubGlobal('Drive', { Files: { list } })
     vi.stubGlobal('CacheService', { getScriptCache: () => ({ get: () => null, put: () => {}, remove: () => {} }) })
     const string = initString('Report')
     expect(string).toBeInstanceOf(KString)
     expect(string).toBeInstanceOf(JKompactKString)
     expect(string.searchFile()).toBe('file-id')
-    expect((list.mock.calls[0] as any[])[0].q).toBe(`name = 'Report' and trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet'`)
+    expect(list.mock.calls[0]![0].q).toBe(`name = 'Report' and trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet'`)
   })
 })

@@ -1,8 +1,8 @@
 import { log } from '@jund-fauz/j-kompact'
 import { getColumnLetter } from './DS-Column.ts'
-import type { Event } from './DS-Event.types.ts'
+import type { Event, EventDetail, RemoteEventDetail } from './DS-Event.types.ts'
 
-export function getEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): Record<string, any> {
+export function getEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): EventDetail {
   const { columnInLetter = false } = options,
     range = e.range,
     sheet = range.getSheet().getName(),
@@ -19,7 +19,7 @@ export function getEventDetail(e: Event, options: { columnInLetter?: boolean } =
   }
 }
 
-export function getRemoteEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): Record<string, any> {
+export function getRemoteEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): RemoteEventDetail {
   return {
     spreadsheetId: e.source.getId(),
     ...getEventDetail(e, options)

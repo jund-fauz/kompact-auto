@@ -1,22 +1,39 @@
 /**
  * A small in-memory Google Apps Script environment for the tests of the Request Builder
  * (Sheets advanced service, SpreadsheetApp, CacheService, ...).
- * Plain TypeScript without imports, so Node can also load it to compare the build with master-library.
+ * Plain TypeScript with type-only imports, so Node can also load it to compare the build with master-library.
  */
+
+import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
+
+/** A recorded API call: its name, then its arguments */
+export type MockCall = [name: string, ...args: unknown[]]
+
+type ReadOptions = { ranges?: string | string[], fields?: string, sheet?: string | null, valueRenderOption?: string }
+
+type MockTextFinder = {
+  matchEntireCell(value: boolean): MockTextFinder
+  matchCase(value: boolean): MockTextFinder
+  useRegularExpression(value: boolean): MockTextFinder
+  matchFormulaText(value: boolean): MockTextFinder
+  findNext(): { getRow(): number }
+  findPrevious(): { getRow(): number }
+  findAll(): GoogleAppsScript.Spreadsheet.Range[]
+}
 
 export type MockSheet = {
   sheetId: number
-  values: any[][]
+  values: Array<Array<string | number | boolean>>
   hidden?: boolean[]
-  protectedRanges?: any[]
-  filterViews?: any[]
+  protectedRanges?: SheetsV4.ProtectedRange[]
+  filterViews?: SheetsV4.FilterView[]
 }
 
 export type MockData = {
   id: string
   title: string
   sheets: Record<string, MockSheet>
-  namedRanges?: any[]
+  namedRanges?: SheetsV4.NamedRange[]
 }
 
 export function defaultData(): MockData {
@@ -91,8 +108,8 @@ export function parseA1(a1: string, defaultSheet: string) {
 
 export function createGasMock(initial: MockData = defaultData()) {
   let data: MockData = structuredClone(initial)
-  const calls: any[] = [], logs: string[] = [], cache = new Map<string, string>()
-  const clone = (value: any) => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+  const calls: MockCall[] = [], logs: string[] = [], cache = new Map<string, string>()
+  const clone = <T>(value: T): T => value === undefined ? value : (JSON.parse as (text: string) => T)(JSON.stringify(value))
   const sheetOf = (name: string) => {
     const sheet = data.sheets[name]
     if (!sheet)
@@ -120,7 +137,7 @@ export function createGasMock(initial: MockData = defaultData()) {
   }
 
   const Spreadsheets = {
-    get(id: string, options: any = {}) {
+    get(id: string, options: ReadOptions = {}) {
       calls.push(['get', id, clone(options)])
       const titles = Object.keys(data.sheets)
       const wanted = options.ranges
@@ -135,47 +152,47 @@ export function createGasMock(initial: MockData = defaultData()) {
         namedRanges: clone(data.namedRanges ?? [])
       }
     },
-    batchUpdate(body: any, id: string) {
+    batchUpdate(body: SheetsV4.BatchUpdateSpreadsheetRequest, id: string) {
       calls.push(['batchUpdate', id, clone(body)])
       return { spreadsheetId: id, replies: (body.requests ?? []).map(() => ({})) }
     },
     Values: {
-      get(id: string, range: string, options: any = {}) {
+      get(id: string, range: string, options: ReadOptions = {}) {
         calls.push(['Values.get', id, range, clone(options)])
         const values = read(range)
         return values.length ? { range, values } : { range }
       },
-      batchGet(id: string, options: any = {}) {
+      batchGet(id: string, options: ReadOptions = {}) {
         calls.push(['Values.batchGet', id, clone(options)])
         return {
-          valueRanges: (options.ranges ?? []).map((range: string) => {
+          valueRanges: ([options.ranges ?? []].flat()).map((range: string) => {
             const values = read(range)
             return values.length ? { range, values } : { range }
           })
         }
       },
-      batchUpdate(body: any, id: string) {
+      batchUpdate(body: { data?: SheetsV4.ValueRange[], valueInputOption?: string }, id: string) {
         calls.push(['Values.batchUpdate', id, clone(body)])
         return { totalUpdatedCells: 0 }
       },
-      batchClear(body: any, id: string) {
+      batchClear(body: { ranges?: string[] }, id: string) {
         calls.push(['Values.batchClear', id, clone(body)])
         return {}
       },
-      append(body: any, id: string, range: string, options: any) {
+      append(body: SheetsV4.ValueRange, id: string, range: string, options: { valueInputOption?: string, insertDataOption?: string }) {
         calls.push(['Values.append', id, range, clone(body), clone(options)])
         return {}
       }
     },
     Sheets: {
-      copyTo(body: any, id: string, sheetId: number) {
+      copyTo(body: { destinationSpreadsheetId?: string }, id: string, sheetId: number) {
         calls.push(['Sheets.copyTo', id, sheetId, clone(body)])
         return { sheetId: 99 }
       }
     }
   }
 
-  const textFinder: any = {
+  const textFinder: MockTextFinder = {
     matchEntireCell: (value: boolean) => (calls.push(['TextFinder.matchEntireCell', value]), textFinder),
     matchCase: (value: boolean) => (calls.push(['TextFinder.matchCase', value]), textFinder),
     useRegularExpression: (value: boolean) => (calls.push(['TextFinder.useRegularExpression', value]), textFinder),
@@ -189,7 +206,7 @@ export function createGasMock(initial: MockData = defaultData()) {
     getName: () => 'Data',
     getActiveRange: () => range,
     getActiveCell: () => range,
-    setActiveRange: (target: any) => calls.push(['setActiveRange', target]),
+    setActiveRange: (target: { a1: string }) => calls.push(['setActiveRange', target]),
     getRange: (a1: string) => ({
       a1,
       getRow: () => parseA1(a1, 'Data').startRow,
@@ -214,11 +231,11 @@ export function createGasMock(initial: MockData = defaultData()) {
         remove: (key: string) => { cache.delete(key) }
       })
     },
-    Logger: { log: (...args: any[]) => { logs.push(args.join(' ')) } },
+    Logger: { log: (...args: unknown[]) => { logs.push(args.join(' ')) } },
     Utilities: { sleep: () => {}, formatDate: (date: Date, _: string, format: string) => `${format}:${new Date(date).toISOString()}` },
     Session: { getActiveUser: () => ({ getEmail: () => 'me@example.com' }), getScriptTimeZone: () => 'Asia/Jakarta' },
     ScriptApp: { getOAuthToken: () => 'TOKEN' },
-    UrlFetchApp: { fetchAll: (requests: any[]) => requests.map(() => ({ getResponseCode: () => 200, getContentText: () => '' })) },
+    UrlFetchApp: { fetchAll: (requests: GoogleAppsScript.URL_Fetch.URLFetchRequest[]) => requests.map(() => ({ getResponseCode: () => 200, getContentText: () => '' })) },
     Drive: { Files: { list: () => ({ files: [{ id: 'FILE_ID' }] }) }, Permissions: { list: () => ({ permissions: [] }) } }
   }
 
@@ -226,6 +243,10 @@ export function createGasMock(initial: MockData = defaultData()) {
     globals,
     calls,
     logs,
+    /** Changes the data, keeping the cache and the recorded calls */
+    set(next: MockData) {
+      data = structuredClone(next)
+    },
     /** Starts again from new data, with an empty cache and no recorded call */
     reset(next: MockData = defaultData()) {
       data = structuredClone(next)
