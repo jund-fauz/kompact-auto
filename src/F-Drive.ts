@@ -1,5 +1,7 @@
-import { initArray, initObject, log, retry, templateLogError, type KArray, type KObject } from '@jund-fauz/j-kompact'
+import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
+import { initArray, initObject, log, templateLogError, type KArray, type KObject } from '@jund-fauz/j-kompact'
 import { addToGlobalCache, getGlobalCache } from './Cache.ts'
+import { retryValue } from './GAS-Functionality.ts'
 import { CacheType, Folder, Spreadsheet } from './Z Type.ts'
 
 const config = {
@@ -17,7 +19,7 @@ const config = {
  */
 export function getFolderIdFromPath(path: string, options: { isSharedAccount?: boolean, withLog?: boolean } = {}): string | null {
   const cache = getGlobalCache(), { isSharedAccount = false, withLog = true } = options
-  if (!cache.folderIds![path]) {
+  if (!cache.folderIds[path]) {
     if (withLog)
       log('Function: getFolderIdFromPath\nisSharedAccount:', isSharedAccount)
     const parts = path.split('/').filter(part => part.length),
@@ -25,19 +27,19 @@ export function getFolderIdFromPath(path: string, options: { isSharedAccount?: b
         const q = `name = '${folder.replace(/'/g, "\\'")}' and mimeType = '${Folder}' and trashed = false${!isSharedAccount || parentId !== 'root' ? ` and '${parentId}' in parents` : ''}`
         if (withLog)
           log('Query:', q)
-        parentId = retry(() => Drive!.Files!.list({ q, ...customConfig, ...config } as any).files![0]!.id, { withReturnValue: true, waitingInSec: 3 })
+        parentId = retryValue(() => (Drive!.Files!.list({ q, ...customConfig, ...config }) as DriveV3.FileList).files![0]!.id, { waitingInSec: 3 })
       }
-    let parentId = 'root'
+    let parentId: string | null | undefined = 'root'
     for (const folder of parts)
       execute(folder)
     if (parentId === 'root')
       return null
     else
-      addToGlobalCache(CacheType.FolderIds, path, parentId)
+      addToGlobalCache(CacheType.FolderIds, path, parentId as string)
     if (withLog)
-      log('Result:', cache.folderIds![path])
+      log('Result:', cache.folderIds[path])
   }
-  return cache.folderIds![path]
+  return cache.folderIds[path]
 }
 
 /**
@@ -46,8 +48,8 @@ export function getFolderIdFromPath(path: string, options: { isSharedAccount?: b
  */
 export function getFileIdByName(name: string, type: string = Spreadsheet, options: { folderPath?: string, folderId?: string, isSharedAccount?: boolean, withLog?: boolean, notRequiredToFound?: boolean } = {}): string | null {
   const cache = getGlobalCache(), { folderPath = '', folderId = '', isSharedAccount = false, withLog = true, notRequiredToFound = false } = options, cacheKey = folderPath + name
-  if (!cache.fileIds![cacheKey]) {
-    let parentId = null
+  if (!cache.fileIds[cacheKey]) {
+    let parentId: string | null = null
     if (folderId)
       parentId = folderId
     else if (folderPath)
@@ -58,7 +60,7 @@ export function getFileIdByName(name: string, type: string = Spreadsheet, option
         q += ` and '${parentId}' in parents`
       if (withLog)
         log('Function: getFileIdByName\nQuery:', q)
-      const result = retry(() => Drive!.Files!.list({ q, ...customConfig, ...config } as any)?.files?.[0]?.id, { withReturnValue: true })
+      const result = retryValue(() => (Drive!.Files!.list({ q, ...customConfig, ...config }) as DriveV3.FileList)?.files?.[0]?.id)
       if (withLog)
         log('Result:', result)
       if (result != null)
@@ -74,22 +76,22 @@ export function getFileIdByName(name: string, type: string = Spreadsheet, option
       templateLogError(e as Error, 'getFileIdByName')
     }
   }
-  return cache.fileIds![cacheKey]
+  return cache.fileIds[cacheKey]
 }
 
 export function getFileIdsIn(path: string, options: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName?: boolean } = {}): KArray<string> | KObject<string> {
   const { ownedBy = null, withLog = true, isSharedAccount = false, withName = false } = options,
-    parentFolderId: string = path.includes('/') ? retry(() => getFolderIdFromPath(path, { isSharedAccount, withLog }), { withReturnValue: true }) : path
-  let results: any = initObject()
+    parentFolderId: string | null = path.includes('/') ? retryValue(() => getFolderIdFromPath(path, { isSharedAccount, withLog })) : path
+  let results: KArray<string> | KObject<string> = initObject<string>()
   try {
     let q = `'${parentFolderId}' in parents and trashed = false`
     if (ownedBy)
       q += ` and '${ownedBy}' in owners`
-    const files = retry(() => initArray(Drive!.Files!.list({ q, ...config, fields: `files(id${withName ? ',name' : ''})` } as any).files as any[]), { withReturnValue: true })
+    const files = retryValue(() => initArray((Drive!.Files!.list({ q, ...config, fields: `files(id${withName ? ',name' : ''})` }) as DriveV3.FileList).files as DriveV3.File[]))
     if (!withName)
-      results = initArray(files.map((file: any) => file.id))
+      results = files!.map(file => file.id!)
     else
-      results.set(files.mapToObject((file: any) => ({ [file.name]: file.id })))
+      results.set(files!.mapToObject(file => ({ [file.name!]: file.id! })) as unknown as KObject<string>)
   } catch (e) {
     templateLogError(e as Error, 'getFilesIn')
   }

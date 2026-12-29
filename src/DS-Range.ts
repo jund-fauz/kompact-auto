@@ -1,7 +1,7 @@
 import { subtract, localize } from '@jund-fauz/j-kompact'
 import { getColumnLetter, getColumnNum } from './DS-Column.ts'
 import { Regex } from './Z Type.ts'
-import type { GridRange } from './DS-Range.types.ts'
+import type { GridRange, RangeColumn, RangeRow } from './DS-Range.types.ts'
 
 export class DSRange {
   a1N: string
@@ -12,7 +12,7 @@ export class DSRange {
   constructor(a1N: string) {
     this.a1N = a1N
     this.withSheet = this.a1N.includes('!')
-    let split
+    let split: string[] | undefined
     if (this.withSheet)
       split = this.a1N.split('!')
     this.sheet = split?.[0] ?? ''
@@ -21,7 +21,7 @@ export class DSRange {
     ).split(':')
   }
 
-  column(options: { withLastColumn?: boolean, zeroBased?: boolean, isLetter?: boolean } = {}): any {
+  column<WithLastColumn extends boolean = false, IsLetter extends boolean = false>(options: { withLastColumn?: WithLastColumn, zeroBased?: boolean, isLetter?: IsLetter } = {}): RangeColumn<WithLastColumn, IsLetter> {
     const { withLastColumn = false, zeroBased = false, isLetter = false } = options
     const columns = this.partialRange.map(a1N => {
       const column = a1N.match(Regex.ColumnLetter.WithoutNumber)?.[0]
@@ -30,24 +30,24 @@ export class DSRange {
           return getColumnNum(column) - +zeroBased
       return column
     })
-    return withLastColumn
+    return (withLastColumn
       ? columns
-      : columns[0]
+      : columns[0]) as RangeColumn<WithLastColumn, IsLetter>
   }
 
   columnCount(): number {
     const columns = this.column({ withLastColumn: true })
     if (!columns[0] || columns.length < 2 || !columns[1])
       return 1
-    return subtract(columns.reverse()) + 1
+    return subtract(columns.reverse() as number[]) + 1
   }
 
-  row(options: { withLastRow?: boolean } = {}): any {
+  row<WithLastRow extends boolean = false>(options: { withLastRow?: WithLastRow } = {}): RangeRow<WithLastRow> {
     const { withLastRow = false } = options,
       rows = this.partialRange.map(a1N => parseInt(a1N.match(Regex.RowNumber)?.[0] as string))
-    return withLastRow
+    return (withLastRow
       ? rows
-      : rows[0]
+      : rows[0]) as RangeRow<WithLastRow>
   }
 
   rowCount(options: { needToFind?: boolean } = {}): number {
@@ -109,7 +109,7 @@ export function toA1Notation(sheet: string, gridRange: GridRange): string {
   // 4. Konstruksi String Memori
   let startCell = `${startCol}${startRow}`,
     endCell = `${endCol}${endRow}`,
-    rangeNotation
+    rangeNotation: string
 
   // Evaluasi Kolaps Koordinat (Menghindari "A1:A1", diganti menjadi "A1")
   if (startCell === endCell)
