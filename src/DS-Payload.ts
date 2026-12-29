@@ -1,20 +1,22 @@
-import { initKObject, KObject } from '@jund-fauz/j-kompact'
+import { initObject, KObject } from '@jund-fauz/j-kompact'
+import { keysOf } from './GAS-Functionality.ts'
+import type { PayloadBuilder, PayloadContent } from './DS-Payload.types.ts'
 
-export function buildPayload(payload: any[] | KObject<any> | BaseTypedPayload<any>): string {
+export function buildPayload(payload: PayloadContent | PayloadBuilder): string {
   switch (true) {
     case payload instanceof BaseTypedPayload:
       if (payload._payload) {
-        payload._payload._content.set(initKObject({[payload._key]: payload._content}))
+        payload._payload._content.set(initObject({[payload._key]: payload._content}))
         return buildPayload(payload._payload)
       } else
-        return buildPayload(initKObject({[payload._key]: payload._content}))
+        return buildPayload(initObject({[payload._key]: payload._content}))
     case payload instanceof KObject:
       return payload
         .keys()
-        .map(key => `${key}(${buildPayload(payload[key])})`)
+        .map(key => `${key}(${buildPayload(keysOf(payload)[key]!)})`)
         .join(',')
     default:
-      return (payload as any[])
+      return (payload as Array<string | KObject<PayloadContent>>)
         .map(payload => payload instanceof KObject ? buildPayload(payload) : payload)
         .join(',')
   }
@@ -23,19 +25,19 @@ export function buildPayload(payload: any[] | KObject<any> | BaseTypedPayload<an
 /**
  * @experimental
  */
-export class BaseTypedPayload<T> {
+export class BaseTypedPayload<T extends SheetPayload | null, Content extends PayloadContent = string[]> {
   _payload: T
   _key: string
-  _content: any
+  _content: Content
 
-  constructor(payload: T, key: string = '', content: KObject<any> | null = null) {
+  constructor(payload: T, key: string = '', content: Content | null = null) {
     this._payload = payload
     this._key = key
-    this._content = content ?? []
+    this._content = content ?? [] as string[] as Content
   }
 
   then(): T {
-    (this._payload as any)._content.set(initKObject({[this._key]: this._content}))
+    this._payload!._content.set(initObject({[this._key]: this._content}))
     return this._payload
   }
 }
@@ -46,9 +48,9 @@ export class Payload {
   }
 }
 
-export class SheetPayload extends BaseTypedPayload<null> {
+export class SheetPayload extends BaseTypedPayload<null, KObject<PayloadContent>> {
   constructor() {
-    super(null, 'sheets', initKObject());
+    super(null, 'sheets', initObject());
   }
 
   properties(): SheetPropertiesPayload {

@@ -26,15 +26,18 @@ import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const jKompactVersion: string = JSON.parse(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
+const jKompactVersion: string = (JSON.parse as (text: string) => { version: string })(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
   jKompactDir = await downloadJKompact(jKompactVersion),
-  { buildGas } = await import(pathToFileURL(resolve(jKompactDir, 'scripts/build-gas.ts')).href),
+  { buildGas } = await import(pathToFileURL(resolve(jKompactDir, 'scripts/build-gas.ts')).href) as {
+    buildGas(options: { srcDir: string, outDir: string, header: string, skippedFiles?: string[], keepConst?: string[] }): Promise<string[]>
+  },
   outDir = 'dist',
   partsDir = 'dist.parts',
   // j-kompact file -> library file
   FILE_OF: Record<string, string> = {
     'Array.js': 'JS-Array.js',
     'Boolean.js': 'JS-Boolean.js',
+    'Collection.js': 'JS-Array.js',
     'Comparison.js': 'JS-Comparison.js',
     'Date.js': 'JS-Date.js',
     'Utilites.js': 'JS-Date.js',
@@ -82,10 +85,11 @@ async function downloadJKompact(version: string): Promise<string> {
   if (!files.some(([path]) => path === '/scripts/build-gas.ts'))
     throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 0.4.0 or later)`)
   // JSR serves the imports of npm packages as `npm:name@range`, which Bun does not read: they go back to `name`.
+  // The `/* @ts-types=... */` it writes before some of them goes too: `buildGas()` only removes imports that start a line.
   // The checksum of every written file is kept in .checksums.json, to know which files are already there.
-  const unNpm = (code: string) => code.replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
+  const unNpm = (code: string) => code.replace(/^\/\* @ts-types=.*? \*\/ (?=import )/gm, '').replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
     checksumsFile = join(dir, '.checksums.json'),
-    written: Record<string, string> = existsSync(checksumsFile) ? JSON.parse(readFileSync(checksumsFile, 'utf8')) : {}
+    written: Record<string, string> = existsSync(checksumsFile) ? (JSON.parse as (text: string) => Record<string, string>)(readFileSync(checksumsFile, 'utf8')) : {}
   let downloaded = 0
   for (const [path, { checksum }] of files) {
     const file = join(dir, path)
@@ -269,6 +273,8 @@ for (const file of copied) {
   copyFileSync(join('src', file), join(outDir, file))
 }
 copyFileSync('appsscript.json', join(outDir, 'appsscript.json'))
+// big.js (global `Big`), used by `sum({ needPrecision: true })` of j-kompact
+copyFileSync('node_modules/big.js/big.js', join(outDir, '0_Big.js'))
 const internal = readdirSync('.').filter(file => /^Z Internal .*\.js$/.test(file))
 for (const file of internal)
   copyFileSync(file, join(outDir, file))
@@ -282,6 +288,13 @@ for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort
     seen.set(name, `${kind} in ${file}`)
   }
 
+// The built files have no module syntax, which Apps Script rejects
+for (const file of files.keys()) {
+  const leftover = readFileSync(join(outDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/^\s*(import|export)\b.*$/m)
+  if (leftover)
+    throw Error(`Module syntax left in ${file}: ${leftover[0].trim()}`)
+}
+
 // 7. var chains
 for (const file of CHAINED_VARS) {
   if (!files.has(file))
@@ -290,7 +303,7 @@ for (const file of CHAINED_VARS) {
 }
 
 rmSync(partsDir, { recursive: true, force: true })
-console.log(`Built ${files.size} files and copied ${copied.length + internal.length} into ${outDir}/` +
+console.log(`Built ${files.size} files and copied ${copied.length + internal.length + 1} into ${outDir}/` +
   (Object.keys(renamed).length ? `\n- renamed from j-kompact: ${Object.entries(renamed).map(([a, b]) => `${a} -> ${b}`).join(', ')}` : '') +
   (dropped.length ? `\n- dropped from j-kompact (kompact-auto's one is used): ${dropped.join(', ')}` : '') +
   (internal.length ? `\n- private files: ${internal.join(', ')}` : ''))

@@ -1,5 +1,6 @@
 import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
-import { retry, localize } from '@jund-fauz/j-kompact'
+import { localize } from '@jund-fauz/j-kompact'
+import { retryValue } from './GAS-Functionality.ts'
 
 export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: string, asViewer: boolean = false) {
   if (!spreadsheetSourceId || !spreadsheetTargetId)
@@ -10,16 +11,16 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
   let payload = ''
 
   // Get existing permissions on target to avoid duplicates
-  const existingPermissions: DriveV3.Permission[] = retry(() => (Drive!.Permissions as any).list(spreadsheetTargetId, {
+  const existingPermissions: DriveV3.Permission[] = retryValue(() => Drive!.Permissions!.list(spreadsheetTargetId, {
     fields: 'permissions(emailAddress)',
     supportsAllDrives: true
-  }).permissions, { withReturnValue: true, waitingInSec: 2 }) || [], existingMap = new Map()
+  }).permissions, { waitingInSec: 2 }) || [], existingMap = new Map<string, string | undefined>()
   existingPermissions.forEach(perm => (perm.emailAddress || perm.type) && existingMap.set((perm.emailAddress || perm.type)!.toLowerCase(), perm.role))
 
-  ;(Drive!.Permissions as any).list(spreadsheetSourceId, {
+  ;Drive!.Permissions!.list(spreadsheetSourceId, {
     fields: 'permissions(emailAddress, role, type, domain)',
     supportsAllDrives: true
-  }).permissions.forEach((permission: DriveV3.Permission, no: number) => {
+  }).permissions!.forEach((permission: DriveV3.Permission, no: number) => {
     if (permission.role === 'owner') return
     const key = (permission.emailAddress || permission.type)!.toLowerCase()
     const existingRole = existingMap.get(key)
