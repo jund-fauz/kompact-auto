@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { KArray, KObject, KString as JKompactKString, object } from '@jund-fauz/j-kompact'
+import { initObject, KArray, KObject, KString as JKompactKString, object } from '@jund-fauz/j-kompact'
 import { getEventDetail, getRemoteEventDetail } from '../src/DS-Event.ts'
 import { getFileIdByName, getFileIdsIn } from '../src/F-Drive.ts'
 import { initStorage } from '../src/GAS-Storage.ts'
@@ -34,7 +34,12 @@ describe('Storage', () => {
     expectTypeOf(storage.get<KArray<string>>('a')).toEqualTypeOf<KArray<string> | null>()
     expectTypeOf(storage.get('a', 'b')).toEqualTypeOf<KObject<JsonValue>>()
     expectTypeOf(storage.get<number>('a', 'b')).toEqualTypeOf<KObject<number | null>>()
-    expectTypeOf(storage.get(['a', 'b'])).toEqualTypeOf<StoredValue>()
+    expectTypeOf(storage.get(['a', 'b'])).toEqualTypeOf<KObject<JsonValue>>()
+    expectTypeOf(storage.get(['a'])).toEqualTypeOf<StoredValue>()
+    expectTypeOf(storage.get<number>(['a'])).toEqualTypeOf<number | null>()
+    const keys = initObject({ A: 'a', B: 'b' }),
+      datas: KObject<number | null> = storage.get(keys.values())
+    expect(datas).toBeInstanceOf(KObject)
     expect(storage.get(['a'])).toBe(1)
   })
 
