@@ -78,7 +78,7 @@ export class KRange {
    * @param type - `Column` menghitung kolom, `Row` menghitung baris.
    * @internal
    */
-  count(type: typeof Column | typeof Row) {
+  count(type: typeof Column | typeof Row): number {
     const results = type === Column
       ? this.column({ withLastColumn: true })
       : this.row({ withLastRow: true })

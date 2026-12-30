@@ -18,9 +18,9 @@ if (!existsSync(file))
   throw Error(`${file} not found: run bun run build first (needs a j-kompact version later than 0.18.0)`)
 
 const { checkGas, reportGas } = await import(pathToFileURL(file).href) as {
-  checkGas(options: { outDir: string, skippedFiles?: string[] }): Promise<GasCheck>
+  checkGas(options: { outDir: string, srcDir?: string, skippedFiles?: string[] }): Promise<GasCheck>
   reportGas(result: GasCheck): void
 }
-reportGas(await checkGas({ outDir: 'dist' }))
+reportGas(await checkGas({ outDir: 'dist', srcDir: 'src' }))
 
 export {}
