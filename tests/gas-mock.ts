@@ -107,6 +107,8 @@ export function parseA1(a1: string, defaultSheet: string) {
 }
 
 export function createGasMock(initial: MockData = defaultData()) {
+  /** ID sheet hasil `copyTo()` berikutnya */
+  let copiedSheetId = 99
   let data: MockData = structuredClone(initial)
   const calls: MockCall[] = [], logs: string[] = [], cache = new Map<string, string>()
   const clone = <T>(value: T): T => value === undefined ? value : (JSON.parse as (text: string) => T)(JSON.stringify(value))
@@ -187,7 +189,7 @@ export function createGasMock(initial: MockData = defaultData()) {
     Sheets: {
       copyTo(body: { destinationSpreadsheetId?: string }, id: string, sheetId: number) {
         calls.push(['Sheets.copyTo', id, sheetId, clone(body)])
-        return { sheetId: 99 }
+        return { sheetId: copiedSheetId++, title: `Copy of ${Object.keys(data.sheets).find(name => data.sheets[name]!.sheetId === sheetId)}` }
       }
     }
   }

@@ -9,3 +9,4 @@ dist.parts
 dist.check
 .j-kompact
 tests/try.ts
+.env

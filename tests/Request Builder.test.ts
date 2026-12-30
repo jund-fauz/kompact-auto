@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initArray, type KArray } from '@jund-fauz/j-kompact'
 import { createGasMock, defaultData } from './gas-mock.ts'
 import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
-import type { CellValue, CopyPasteOptions, HeaderPosition, RangeType, SheetType, SpreadsheetManipulationOptions } from '../src/DS-Request Builder.types.ts'
+import type { CellValue, CopyPasteOptions, HeaderPosition, RangeType, SheetType, SpreadsheetManipulationOptions, ValuesInput } from '../src/DS-Request Builder.types.ts'
 import { formula } from '../src/DS-Formula.ts'
 import { Column, Get, Header, Protection, Row, Sheet } from '../src/Z Type.ts'
 
@@ -162,6 +162,23 @@ describe('writing (requests and run)', () => {
     expect(written('A2:B', ['Data', 'Rekap'])).toEqual([['Data!A2:B', 4, 2], ['Rekap!A2:B', 2, 2]])
     // Mulai setelah baris terakhir yang berisi: satu baris
     expect(written('A9:B')).toEqual([['Data!A9:B', 1, 2]])
+  })
+
+  it('gives each range its own value in every sheet', () => {
+    const written = (ranges: RangeType, values: ValuesInput, sheet: SheetType = ['Data', 'Rekap']) =>
+      [...request(sheet).setValues(ranges, values).valueRequests].map(({ range, values }) => [range, values])
+    expect(written(['A2', 'B2'], ['p', 'q'])).toEqual([
+      ['Data!A2', [['p']]], ['Data!B2', [['q']]], ['Rekap!A2', [['p']]], ['Rekap!B2', [['q']]]
+    ])
+    expect(written(['A2:B2', 'A3:B3'], [[1, 2], [3, 4]])).toEqual([
+      ['Data!A2:B2', [[1, 2]]], ['Data!A3:B3', [[3, 4]]], ['Rekap!A2:B2', [[1, 2]]], ['Rekap!A3:B3', [[3, 4]]]
+    ])
+    expect(written([[2, 1], [2, 2]], ['p', 'q'])).toEqual([
+      ['Data!A2', [['p']]], ['Data!B2', [['q']]], ['Rekap!A2', [['p']]], ['Rekap!B2', [['q']]]
+    ])
+    // Header yang tidak ada dilewati tanpa menggeser value range setelahnya
+    expect(written([[2, 'Tidak Ada'], [2, 'Umur']], ['p', 'q'], 'Data')).toEqual([['Data!B2', [['q']]]])
+    expect(written([[2, 'Nama'], [2, 'Total']], ['p', 'q'])).toEqual([['Data!A2', [['p']]], ['Rekap!B2', [['q']]]])
   })
 
   it('writes formulas', () => {
@@ -351,6 +368,83 @@ describe('writing (requests and run)', () => {
     mock.reset()
     request('JUL').changeSheetPosition(1)
     expect(apiCalls()).toEqual([])
+  })
+
+  it('duplicates and renames the sheets right away', () => {
+    const titles = () => apiCalls().filter(call => call[0] === 'batchUpdate')
+        .map(call => (call[2] as SheetsV4.BatchUpdateSpreadsheetRequest).requests!.map(({ updateSheetProperties }) => updateSheetProperties!.properties)),
+      copied = () => apiCalls().filter(call => call[0] === 'Sheets.copyTo').map(call => call[2])
+    request().renameSheet('Baru')
+    expect(titles()).toEqual([[{ sheetId: 0, title: 'Baru' }]])
+    mock.reset()
+    request(['Data', 'Rekap']).renameSheet(name => `${name} lama`)
+    expect(titles()).toEqual([[{ sheetId: 0, title: 'Data lama' }, { sheetId: 1, title: 'Rekap lama' }]])
+    mock.reset()
+    const single = request().duplicateSheet('Salinan')
+    expect([...single.sheet]).toEqual(['Salinan'])
+    expect(copied()).toEqual([0])
+    expect(titles()).toEqual([[{ sheetId: single.sheetId.object.Salinan, title: 'Salinan' }]])
+    mock.reset()
+    const many = request(['Data', 'Rekap']).duplicateSheet(name => `${name} salinan`),
+      ids = many.sheetId.object
+    expect([...many.sheet]).toEqual(['Data salinan', 'Rekap salinan'])
+    expect(copied()).toEqual([0, 1])
+    expect(ids['Data salinan']).not.toBe(ids['Rekap salinan'])
+    expect(titles()).toEqual([[{ sheetId: ids['Data salinan'], title: 'Data salinan' }, { sheetId: ids['Rekap salinan'], title: 'Rekap salinan' }]])
+  })
+
+  it('selects the renamed sheets by their new names', () => {
+    const renamed = request(['Data', 'Rekap'], { headerRow: { Data: 2 } }).renameSheet(name => `${name} lama`)
+    expect([...renamed.sheet]).toEqual(['Data lama', 'Rekap lama'])
+    expect(renamed.sheetId.object).toEqual({ 'Data lama': 0, 'Rekap lama': 1 })
+    expect(renamed.headerRow.object).toEqual({ 'Data lama': 2 })
+    // Hanya satu yang terpilih: sheet lain tidak berubah
+    const one = request().renameSheet('Baru').setValues('A1', 1)
+    expect(one.sheetId.object).toEqual({ Baru: 0, Rekap: 1 })
+    expect([...one.valueRequests]).toEqual([{ range: 'Baru!A1', values: [[1]] }])
+    // Nama yang saling bertukar: lewat nama sementara, karena Sheets API menolak nama yang masih dipakai
+    mock.reset()
+    expect(request(['Data', 'Rekap']).renameSheet(name => name === 'Data' ? 'Rekap' : 'Data').sheetId.object).toEqual({ Rekap: 0, Data: 1 })
+    const [, , body] = apiCalls()[0] as [string, string, SheetsV4.BatchUpdateSpreadsheetRequest]
+    expect(body.requests!.map(({ updateSheetProperties }) => updateSheetProperties!.properties)).toEqual([
+      { sheetId: 0, title: expect.stringContaining('#TEMP#0') }, { sheetId: 1, title: expect.stringContaining('#TEMP#1') },
+      { sheetId: 0, title: 'Rekap' }, { sheetId: 1, title: 'Data' }
+    ])
+  })
+
+  it('refuses one new name for many sheets before sending anything', () => {
+    for (const method of ['duplicateSheet', 'renameSheet'] as const) {
+      expect(() => request(['Data', 'Rekap'])[method]('X')).toThrow('Ada 2 sheet yang terpilih')
+      expect(() => request(['Data', 'Rekap'])[method](() => 'X')).toThrow('Nama baru X dipakai untuk lebih dari satu sheet')
+    }
+    expect(apiCalls()).toEqual([])
+  })
+
+  it('refuses a new name that another sheet has', () => {
+    const used = 'sudah dipakai sheet lain'
+    expect(() => request().duplicateSheet('Rekap')).toThrow(`Nama baru Rekap ${used}`)
+    expect(() => request().duplicateSheet('Data')).toThrow(used)
+    expect(() => request().duplicateSheet('rekap')).toThrow(used)
+    expect(() => request().renameSheet('Rekap')).toThrow(used)
+    // Sheet yang dibuat setelah cache terisi
+    const builder = request(), data = defaultData()
+    data.sheets.JUL = { sheetId: 7, values: [] }
+    mock.set(data)
+    expect(() => builder.duplicateSheet('JUL')).toThrow(used)
+    expect(apiCalls()).toEqual([])
+    // Nama sendiri dengan huruf yang berbeda
+    expect([...request().renameSheet('DATA').sheet]).toEqual(['DATA'])
+  })
+
+  it('keeps the copies selected when their rename fails', () => {
+    const { Spreadsheets } = mock.globals.Sheets, { batchUpdate } = Spreadsheets
+    Spreadsheets.batchUpdate = () => { throw Error('gagal') }
+    try {
+      const copy = request('Data', { withoutRetry: true }).duplicateSheet('Baru').setValues('A1', 1)
+      expect([...copy.valueRequests]).toEqual([{ range: 'Copy of Data!A1', values: [[1]] }])
+    } finally {
+      Spreadsheets.batchUpdate = batchUpdate
+    }
   })
 
   it('skips the sheets that do not exist', () => {
