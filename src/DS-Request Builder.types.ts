@@ -12,7 +12,7 @@ export type RawRange = [number, ColumnType, RangeOptions?]
 export type RawRangeWithSheet = [string, number, ColumnType, RangeOptions?]
 export type SingleRange = RawRange | string
 export type RangeType = SingleRange | SingleRange[]
-/** What `processRange()` gives: A1 notations, or `GridRange` objects when it gets them. */
+/** Hasil `processRange()`: notasi A1, atau object `GridRange` kalau inputnya memang itu. */
 export type ProcessedRange<Input> = Input extends RangeType ? KArray<string> : KArray<GridRange>
 export type PasteType = typeof PasteNormal | typeof PasteValues | typeof PasteFormula | typeof PasteFormat | typeof PasteDataValidation | typeof PasteConditionalFormatting | typeof PasteNoBorders
 export type ValueRenderOption = typeof AsFormatted | typeof AsUnformatted | typeof AsFormula
@@ -23,26 +23,26 @@ export type ColumnType = SingleColumnType | Array<SingleColumnType>
 export type SingleSheetType = string | number | KString
 export type SheetType = SingleSheetType | Array<SingleSheetType> | KArray<SingleSheetType>
 
-/** A cell read by the Sheets API. */
+/** Cell yang dibaca Sheets API. */
 export type CellValue = string | number | boolean
-/** A cell to write: `null` leaves the cell as it is. */
+/** Cell yang ditulis: `null` membiarkan cell-nya apa adanya. */
 export type CellInput = CellValue | null | KString | DSFormula
-/** A range of `SpreadsheetApp` whose value is read. */
+/** Range `SpreadsheetApp` yang nilainya dibaca. */
 export type CellReader = { getValue: () => CellValue | Date }
 
-/** A `ValueRange` read by the Sheets API. */
+/** `ValueRange` yang dibaca Sheets API. */
 export type ValueRead = Omit<SheetsV4.ValueRange, 'values'> & { values?: CellValue[][] }
-/** A `ValueRange` to write. */
+/** `ValueRange` yang ditulis. */
 export type ValueUpdate = Omit<SheetsV4.ValueRange, 'values'> & { values?: CellInput[][] }
 
-/** The query of `Values.get()` and `Values.batchGet()`. */
+/** Parameter `Values.get()` dan `Values.batchGet()`. */
 export type ValuesQuery = {
   valueRenderOption?: ValueRenderOption,
   majorDimension?: 'ROWS' | 'COLUMNS',
   dateTimeRenderOption?: 'SERIAL_NUMBER' | 'FORMATTED_STRING'
 }
 
-/** The methods of the advanced service `Sheets.Spreadsheets` used here. */
+/** Method advanced service `Sheets.Spreadsheets` yang dipakai di sini. */
 export type SpreadsheetsService = {
   get: (spreadsheetId: string, options?: GetRequest) => SheetsV4.Spreadsheet,
   batchUpdate: (resource: SheetsV4.BatchUpdateSpreadsheetRequest, spreadsheetId: string) => SheetsV4.BatchUpdateSpreadsheetResponse,
@@ -58,12 +58,12 @@ export type SpreadsheetsService = {
   }
 }
 
-/** Called once per resolved range. `column` is `undefined` when the range has no column (`'2:2'`). */
+/** Dipanggil sekali untuk setiap range yang sudah diproses. `column` bernilai `undefined` kalau range-nya tidak punya kolom (`'2:2'`). */
 export type ValuesCallback = (sheet: string, column: string | undefined, row: number) => CellInput | CellInput[] | CellInput[][]
-/** The `values` of `setValues()`: one value, a row, a 2D array, one item per range, or a function. */
+/** `values` di `setValues()`: satu nilai, satu baris, array 2D, satu item per range, atau function. */
 export type ValuesInput = CellInput | CellInput[] | Array<CellInput | CellInput[] | CellInput[][]> | ValuesCallback
 
-/** The type of an option: `undefined` when the options do not have it. */
+/** Type sebuah opsi: `undefined` kalau opsinya tidak ada. */
 export type OptionOf<Options, Key> = Key extends keyof Options ? Options[Key] : undefined
 
 export type CustomRequest = {
@@ -71,14 +71,23 @@ export type CustomRequest = {
 }
 
 export type RangeOptions = {
+  /** Kolom akhir: nomor (`0`: kolom terakhir) atau nama header (default: sama dengan kolom awal) */
   endColumn?: SingleColumnType,
+  /** Baris akhir (default: sama dengan baris awal) */
   endRow?: number,
+  /** `true`: sampai baris terakhir (`B2:E`); error bersama `untilLastColumn` (default `false`) */
   untilLastRow?: boolean,
+  /** `true`: sampai kolom terakhir (`B2:4`); error bersama `untilLastRow` (default `false`) */
   untilLastColumn?: boolean,
+  /** `true`: nama header berarti kolom terakhir dengan nama itu (default `false`) */
   isLastHeader?: boolean,
+  /** Jumlah baris, menggantikan `endRow` (default: tidak dipakai) */
   rowCount?: number,
+  /** Jumlah kolom, hanya tanpa `endColumn` (default: tidak dipakai) */
   columnCount?: number,
+  /** Baris tempat nama header dicari, kalau sheet itu belum punya baris header sendiri (default `1`) */
   headerRow?: number,
+  /** Nama header berarti kolom ke-n dengan nama itu (default `1`) */
   headerOrder?: number
 }
 
@@ -104,18 +113,18 @@ export type ValueOptions = {
   dateTimeRenderOption?: 'SERIAL_NUMBER' | 'FORMATTED_STRING'
 }
 
-/** The cells of one range: a flat list, or rows with `isAll`. */
+/** Cell dari satu range: daftar rata, atau baris dengan `isAll`. */
 export type ValuesList<T, IsAll> = IsAll extends true ? KArray<T[]> : KArray<T>
-/** The cells read by `values()`: a list, or a `KObject` with `assignKeyWith`. */
+/** Cell yang dibaca `values()`: daftar, atau `KObject` dengan `assignKeyWith`. */
 export type ValuesData<T, IsAll, AssignKeyWith> = AssignKeyWith extends typeof Header
   ? KObject<T | T[]>
   : AssignKeyWith extends string ? KObject<ValuesList<T, IsAll>> : ValuesList<T, IsAll>
-/** The result of `values()`: a `KObject` `{ values, rows }` with `notFiltered` and `withRows`. */
+/** Hasil `values()`: `KObject` `{ values, rows }` dengan `notFiltered` dan `withRows`. */
 export type ValuesResult<T, Options> = Options extends { notFiltered: true, withRows: true }
   ? KObject<ValuesData<T, OptionOf<Options, 'isAll'>, OptionOf<Options, 'assignKeyWith'>> | KArray<[number, number]>>
   : ValuesData<T, OptionOf<Options, 'isAll'>, OptionOf<Options, 'assignKeyWith'>>
 
-/** Called after every batch of requests, with the number of requests left, then the arguments of `run()`. */
+/** Dipanggil setiap selesai satu kelompok request, dengan jumlah request yang tersisa, lalu argumen `run()`. */
 export type AfterRun = (remaining: number, ...params: unknown[]) => void
 
 export type SpreadsheetManipulationOptions = {
@@ -158,13 +167,23 @@ export type ColumnOptions = {
   headerOrder?: number
 }
 
+/** Kolom mana yang dimaksud sebuah nama header, di method yang menerima kolom. Tidak dipakai untuk nomor kolom. */
+export type HeaderPosition = {
+  /** Baris tempat nama header dicari (default: baris header sheet itu, kalau tidak ada `1`) */
+  headerRow?: number,
+  /** Kolom ke-n dengan nama itu (default `1`) */
+  headerOrder?: number,
+  /** `true`: kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`) */
+  isLastHeader?: boolean
+}
+
 export type HeaderOptions = {
   headerRow?: number,
   unshiftCounts?: number,
   sheet?: SingleSheetType
 }
 
-/** One name gives one column, many names give an array, and `withHeader` gives a `KObject` of header -> column. */
+/** Satu nama menghasilkan satu kolom, beberapa nama menghasilkan array, dan `withHeader` menghasilkan `KObject` header -> kolom. */
 export type ColumnResult<Name, Options> = OptionOf<Options, 'withHeader'> extends true
   ? KObject<ColumnNotation<OptionOf<Options, 'isLetter'>>>
   : Name extends string
@@ -173,7 +192,7 @@ export type ColumnResult<Name, Options> = OptionOf<Options, 'withHeader'> extend
       : ColumnNotation<OptionOf<Options, 'isLetter'>>
     : ColumnNotation<OptionOf<Options, 'isLetter'>> | Array<ColumnNotation<OptionOf<Options, 'isLetter'>>>
 
-/** `max()` gives a letter only for a column with `isLetter`. */
+/** `max()` hanya menghasilkan huruf untuk kolom dengan `isLetter`. */
 export type MaxResult<Type, IsLetter> = Type extends typeof Column ? ColumnNotation<IsLetter> : number
 
 export type GetOptions = {
@@ -183,7 +202,7 @@ export type GetOptions = {
   includeGridData?: boolean
 }
 
-/** The options sent to `Sheets.Spreadsheets.get()`. */
+/** Opsi yang dikirim ke `Sheets.Spreadsheets.get()`. */
 export type GetRequest = {
   ranges?: string[],
   fields?: string | PayloadBuilder,
@@ -215,7 +234,7 @@ export type SelectedItems = {
   value: CellValue | Date
 }
 
-/** A column as a number (`ColumnInNumber` is `true`) or as a letter. */
+/** Kolom berupa angka (`ColumnInNumber` bernilai `true`) atau huruf. */
 export type SelectedColumn<ColumnInNumber> = ColumnInNumber extends true ? number : string
 
 export type SelectedItem<ColumnInNumber> = {
@@ -226,22 +245,22 @@ export type SelectedItem<ColumnInNumber> = {
   value: CellValue | Date
 }
 
-/** A protected range with the title of its sheet. */
+/** Proteksi beserta nama sheet-nya. */
 export type SheetProtection = SheetsV4.ProtectedRange & { sheet?: string }
-/** `rangeProtection()` gives the protections with `Get`, else the object itself. */
+/** `rangeProtection()` mengembalikan daftar proteksi dengan `Get`, selain itu object-nya sendiri. */
 export type ProtectionResult<Action> = Action extends typeof Get ? KArray<SheetProtection> : SpreadsheetManipulation
 
-/** What a `SpreadsheetManipulation` keeps, so it is read once. */
+/** Yang disimpan `SpreadsheetManipulation` supaya cukup dibaca sekali. */
 export type ManipulationCache = {
   activeSheet?: GoogleAppsScript.Spreadsheet.Sheet,
   timezone?: string,
   namedRanges?: SheetsV4.NamedRange[],
-  /** Sheet name -> number of columns */
+  /** Nama sheet -> jumlah kolom */
   max_COLUMNS?: KObject<number>,
-  /** Sheet name -> number of rows */
+  /** Nama sheet -> jumlah baris */
   max_ROWS?: KObject<number>,
-  /** From `processRange()`: sheet name -> header row */
+  /** Dari `processRange()`: nama sheet -> baris header */
   [headersKey: `headers_${string}`]: KObject<KArray<string>>,
-  /** From `processRange()`: the sheets with their grid size */
+  /** Dari `processRange()`: sheet beserta ukuran grid-nya */
   [sizesKey: `max_${string}_mix`]: SheetsV4.Sheet[]
 }

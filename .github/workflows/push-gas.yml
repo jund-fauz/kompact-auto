@@ -1,12 +1,12 @@
 name: Push to Google Apps Script
 
-# Builds dist/ (bun run build: kompact-auto + j-kompact from JSR)
-# and pushes it to the Apps Script project with clasp.
-# It does not create a version: versions are made by hand.
-# j-kompact is the version installed from JSR (package.json); the build downloads its raw TypeScript.
-# Secrets:
-# - GAS_SCRIPT_ID: the script ID of the Apps Script project.
-# - CLASPRC_JSON: the content of ~/.clasprc.json after `clasp login` (clasp 3.x).
+# Membangun dist/ (bun run build: kompact-auto + j-kompact dari JSR)
+# lalu mendorongnya ke project Apps Script dengan clasp.
+# Workflow ini tidak membuat versi: versi dibuat manual.
+# j-kompact memakai versi yang terpasang dari JSR (package.json); build mengunduh TypeScript mentahnya.
+# Secret yang dibutuhkan:
+# - GAS_SCRIPT_ID: script ID project Apps Script.
+# - CLASPRC_JSON: isi ~/.clasprc.json setelah `clasp login` (clasp 3.x).
 
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
           fi
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
 
-      # The private files (Z Internal *.js) are not in git: keep the ones of the Apps Script project
+      # File privat (Z Internal *.js) tidak ada di git: pertahankan yang ada di project Apps Script
       - name: Keep the private files of the Apps Script project
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}

@@ -14,7 +14,9 @@ const config = {
 
 /**
  * Mendapatkan Folder id dari path
- * @param path Path folder (dimulai dengan /). Contoh: "/Folder1/SubFolder2/SubFolder3"
+ * @param path - Nama-nama folder yang dipisah `/`, misalnya `/Folder1/SubFolder2/SubFolder3`.
+ * @param options.isSharedAccount - `true`: folder pertama di path dicari di semua yang bisa diakses, termasuk yang dibagikan; `false`: harus ada di root My Drive (default `false`).
+ * @param options.withLog - `true`: mencetak query dan hasilnya ke log; `false`: tidak mencetaknya (default `true`).
  * @return ID Folder atau null jika tidak ditemukan
  */
 export function getFolderIdFromPath(path: string, options: { isSharedAccount?: boolean, withLog?: boolean } = {}): string | null {
@@ -43,8 +45,14 @@ export function getFolderIdFromPath(path: string, options: { isSharedAccount?: b
 }
 
 /**
- * @param name Nama harus lengkap dan sama agar file sesuai yang diharapkan
- * @param type Menggunakan MimeType
+ * Mencari ID file di Drive dari namanya. ID yang ketemu disimpan di cache.
+ * @param name - Nama lengkap file, harus sama persis.
+ * @param type - MIME type file (default `Spreadsheet`: Google Sheets).
+ * @param options.folderPath - Path folder tempat file berada; tidak dipakai kalau `folderId` diisi (default string kosong: seluruh Drive).
+ * @param options.folderId - ID folder tempat file berada (default string kosong: memakai `folderPath`).
+ * @param options.isSharedAccount - Untuk mencari `folderPath`. `true`: folder pertama di path dicari di semua yang bisa diakses, termasuk yang dibagikan; `false`: harus ada di root My Drive (default `false`).
+ * @param options.withLog - `true`: mencetak query dan hasilnya ke log; `false`: tidak mencetaknya (default `true`).
+ * @param options.notRequiredToFound - `true`: mengembalikan `null` kalau file tidak ada; `false`: error (default `false`).
  */
 export function getFileIdByName(name: string, type: string = Spreadsheet, options: { folderPath?: string, folderId?: string, isSharedAccount?: boolean, withLog?: boolean, notRequiredToFound?: boolean } = {}): string | null {
   const cache = getGlobalCache(), { folderPath = '', folderId = '', isSharedAccount = false, withLog = true, notRequiredToFound = false } = options, cacheKey = folderPath + name
@@ -79,6 +87,14 @@ export function getFileIdByName(name: string, type: string = Spreadsheet, option
   return cache.fileIds[cacheKey]
 }
 
+/**
+ * ID semua file dan subfolder yang langsung ada di sebuah folder.
+ * @param path - Path folder (mengandung `/`) atau ID folder (tanpa `/`).
+ * @param options.ownedBy - Email pemilik: hanya item miliknya yang diambil (default `null`: semua pemilik).
+ * @param options.withLog - Untuk pencarian folder dari path. `true`: mencetak log; `false`: tidak (default `true`).
+ * @param options.isSharedAccount - `true`: folder pertama di path dicari di semua yang bisa diakses, termasuk yang dibagikan; `false`: harus ada di root My Drive (default `false`).
+ * @param options.withName - `true`: `KObject` nama ke ID; `false`: `KArray` berisi ID (default `false`).
+ */
 export function getFileIdsIn(path: string, options: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName?: boolean } = {}): KArray<string> | KObject<string> {
   const { ownedBy = null, withLog = true, isSharedAccount = false, withName = false } = options,
     parentFolderId: string | null = path.includes('/') ? retryValue(() => getFolderIdFromPath(path, { isSharedAccount, withLog })) : path

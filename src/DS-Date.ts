@@ -1,3 +1,8 @@
+/**
+ * Mengubah tanggal jadi angka tanggal spreadsheet (jumlah hari sejak 30 Desember 1899, UTC).
+ * @param input - Tanggal berupa `Date` atau string yang bisa dibaca `new Date()`.
+ * @param dateOnly - `true`: jam dibuang, dan string dibaca sebagai tengah malam UTC (string yang sudah punya jam jadi `NaN`); `false`: jam jadi pecahan hari (default `true` untuk string 10 karakter seperti `2026-07-01`, selain itu `false`).
+ */
 export function toSpreadsheetDate(input: Date | string, dateOnly: boolean = typeof input === 'string' && input.length === 10): number {
   const result = (
     (

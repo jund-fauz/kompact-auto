@@ -15,7 +15,11 @@ export function getGlobalCache(): GlobalCache {
 }
 
 /**
- * @param duration - In Hours
+ * Menyimpan satu nilai ke cache global, di memori dan di script cache.
+ * @param type - Kelompok cache: `headers`, `folderIds`, `fileIds`, atau `sheetIds`.
+ * @param cacheKey - Key di dalam kelompok itu.
+ * @param value - Nilai yang disimpan.
+ * @param duration - Masa berlaku seluruh cache di script cache, dalam jam; Apps Script membatasinya sampai 6 (default `6`).
  */
 export function addToGlobalCache<Type extends keyof GlobalCache>(type: Type, cacheKey: string, value: GlobalCache[Type][string], duration: number = 6) {
   const cache = getGlobalCache(),

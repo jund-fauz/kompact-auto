@@ -1,9 +1,9 @@
-// The methods j-kompact adds to Array.prototype (its own global.d.ts is not part of the package types)
+// Method yang ditambahkan j-kompact ke Array.prototype (global.d.ts miliknya tidak ikut tipe paketnya)
 import type { KArray } from '@jund-fauz/j-kompact'
 import type { GlobalCache } from './src/Cache.types.ts'
 
 declare global {
-  /** The cache of the running script, set by `getGlobalCache()` */
+  /** Cache script yang sedang berjalan, diisi oleh `getGlobalCache()` */
   var _appCache: GlobalCache | undefined
 
   interface Array<T> {

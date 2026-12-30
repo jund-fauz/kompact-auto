@@ -1,12 +1,12 @@
 /**
- * A small in-memory Google Apps Script environment for the tests of the Request Builder
+ * Lingkungan Google Apps Script kecil di memori untuk tes Request Builder
  * (Sheets advanced service, SpreadsheetApp, CacheService, ...).
- * Plain TypeScript with type-only imports, so Node can also load it to compare the build with master-library.
+ * TypeScript biasa yang hanya meng-import type, jadi Node juga bisa memuatnya untuk membandingkan hasil build dengan master-library.
  */
 
 import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 
-/** A recorded API call: its name, then its arguments */
+/** Pemanggilan API yang dicatat: namanya, lalu argumennya */
 export type MockCall = [name: string, ...args: unknown[]]
 
 type ReadOptions = { ranges?: string | string[], fields?: string, sheet?: string | null, valueRenderOption?: string }
@@ -79,7 +79,7 @@ function columnNumber(letters: string): number {
 }
 
 /**
- * Reads `Sheet!A1:C3`, `'My Sheet'!A2:C`, `Sheet!1:1`, `Sheet!A:A` or `Sheet` into 1-based bounds.
+ * Membaca `Sheet!A1:C3`, `'My Sheet'!A2:C`, `Sheet!1:1`, `Sheet!A:A`, atau `Sheet` jadi batas yang mulai dari 1.
  */
 export function parseA1(a1: string, defaultSheet: string) {
   let sheet = defaultSheet, part = a1
@@ -121,7 +121,7 @@ export function createGasMock(initial: MockData = defaultData()) {
     const rows = sheetOf(sheet).values
       .slice(startRow - 1, endRow === Infinity ? undefined : endRow)
       .map(row => row.slice(startColumn - 1, endColumn === Infinity ? undefined : endColumn))
-    // Like the Sheets API: no trailing empty rows
+    // Seperti Sheets API: tanpa baris kosong di akhir
     while (rows.length && !rows.at(-1)!.length)
       rows.pop()
     return rows
@@ -250,11 +250,11 @@ export function createGasMock(initial: MockData = defaultData()) {
     globals,
     calls,
     logs,
-    /** Changes the data, keeping the cache and the recorded calls */
+    /** Mengganti data; cache dan pemanggilan yang sudah dicatat dipertahankan */
     set(next: MockData) {
       data = structuredClone(next)
     },
-    /** Starts again from new data, with an empty cache and no recorded call */
+    /** Mulai lagi dari data baru, dengan cache kosong dan tanpa pemanggilan yang tercatat */
     reset(next: MockData = defaultData()) {
       data = structuredClone(next)
       calls.length = 0

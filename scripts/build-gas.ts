@@ -1,25 +1,25 @@
 /**
- * Builds kompact-auto into one folder of Apps Script files
+ * Membangun kompact-auto jadi satu folder berisi file Apps Script
  * (`JS-Array.js`, `DS-Range.js`, `Z Type.js`, ...): bun run build  →  dist/
  *
- * 1. j-kompact comes from JSR: the raw TypeScript of the installed version (src/ and scripts/) is downloaded
- *    from jsr.io into .j-kompact/<version>/ (checksums checked, kept as a cache). Its src/ and the `.ts` files
- *    of our src/ are built with its `buildGas()`
- *    (ts-to-jsdoc, JSDoc in the Apps Script style, ES2020, ESLint).
- * 2. Every j-kompact file goes into the library file that holds its functions (`FILE_OF`);
- *    a kompact-auto file of the same name is appended after it (e.g. `JS-String.js`, `Z Type.js`).
- * 3. A name declared by both:
- *    - a class (`KString`): j-kompact's one is renamed (`JKompactKString`), kompact-auto's one extends it;
- *    - a function (`initString`): j-kompact's one is dropped, so the whole library uses kompact-auto's one.
- *    A `<name>.types.ts` file of src/ (type declarations only) goes into `<name>.js`, before its code.
- * 4. The `.js` files of src/ that are not converted yet are copied as they are, and so are
- *    `appsscript.json` and, when they exist locally, the private `Z Internal *.js` files (not in git).
- * 5. The build fails when a top-level `class`, `const`, `let` or `function` is declared twice,
- *    which Apps Script rejects or silently overrides.
- * 6. The JSDoc types of `@jund-fauz/google-apps-script-types` (`SheetsV4.Color`) go back to the global names of
- *    `@types/google-apps-script` (`GoogleAppsScript.Sheets.Schema.Color`): the built files import nothing.
- * 7. The `var`s of the files in `CHAINED_VARS` become one `var` chain (`var a = 1,\n\n  b = 2`),
- *    after the other statements of the file.
+ * 1. j-kompact berasal dari JSR: TypeScript mentah versi yang terpasang (src/ dan scripts/) diunduh
+ *    dari jsr.io ke .j-kompact/<version>/ (checksum dicek, disimpan sebagai cache). src/ miliknya dan file `.ts`
+ *    di src/ sini dibangun dengan `buildGas()` miliknya
+ *    (ts-to-jsdoc, JSDoc gaya Apps Script, ES2020, ESLint).
+ * 2. Setiap file j-kompact masuk ke file library yang memuat function-nya (`FILE_OF`);
+ *    file kompact-auto dengan nama sama ditaruh di belakangnya (mis. `JS-String.js`, `Z Type.js`).
+ * 3. Nama yang dideklarasikan keduanya:
+ *    - class (`KString`): punya j-kompact diganti nama (`JKompactKString`), punya kompact-auto meng-extend-nya;
+ *    - function (`initString`): punya j-kompact dibuang, jadi seluruh library memakai punya kompact-auto.
+ *    File `<name>.types.ts` di src/ (hanya deklarasi type) masuk ke `<name>.js`, di depan kodenya.
+ * 4. File `.js` di src/ yang belum dikonversi disalin apa adanya, begitu juga
+ *    `appsscript.json` dan, kalau ada di lokal, file privat `Z Internal *.js` (tidak ada di git).
+ * 5. Build gagal kalau `class`, `const`, `let`, atau `function` top-level dideklarasikan dua kali,
+ *    karena Apps Script menolaknya atau menimpanya diam-diam.
+ * 6. Type JSDoc dari `@jund-fauz/google-apps-script-types` (`SheetsV4.Color`) dikembalikan ke nama global
+ *    `@types/google-apps-script` (`GoogleAppsScript.Sheets.Schema.Color`): file hasil build tidak meng-import apa pun.
+ * 7. Semua `var` di file yang terdaftar di `CHAINED_VARS` jadi satu rangkaian `var` (`var a = 1,\n\n  b = 2`),
+ *    setelah statement lain di file itu.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -33,7 +33,7 @@ const jKompactVersion: string = (JSON.parse as (text: string) => { version: stri
   },
   outDir = 'dist',
   partsDir = 'dist.parts',
-  // j-kompact file -> library file
+  // File j-kompact -> file library
   FILE_OF: Record<string, string> = {
     'Array.js': 'JS-Array.js',
     'Boolean.js': 'JS-Boolean.js',
@@ -54,24 +54,24 @@ const jKompactVersion: string = (JSON.parse as (text: string) => { version: stri
     'String.js': 'JS-String.js',
     'Type.js': 'Z Type.js'
   },
-  // Exported by a kompact-auto file, but not visible to the projects that use the library
+  // Di-export oleh file kompact-auto, tapi tidak terlihat oleh project yang memakai library
   KEEP_CONST = ['CacheType'],
-  // Namespace of @jund-fauz/google-apps-script-types -> global namespace, for the JSDoc of the built files
+  // Namespace @jund-fauz/google-apps-script-types -> namespace global, untuk JSDoc file hasil build
   GLOBAL_NAMESPACES: Record<string, string> = {
     DriveV3: 'GoogleAppsScript.Drive_v3.Drive.V3.Schema',
     SheetsV4: 'GoogleAppsScript.Sheets.Schema'
   },
-  // Built files whose top-level `var`s are written as one `var` chain
+  // File hasil build yang semua `var` top-level-nya ditulis sebagai satu rangkaian `var`
   CHAINED_VARS = ['Z Type.js'],
-  header = `// Built from kompact-auto (src/) and j-kompact v${jKompactVersion}: edit the source, not this file.`
+  header = `// Dibangun dari kompact-auto (src/) dan j-kompact v${jKompactVersion}: edit sumbernya, bukan file ini.`
 
 /**
- * Downloads the raw TypeScript (src/ and scripts/) of a j-kompact version from JSR into .j-kompact/<version>/,
- * checking every file against the sha256 of the JSR manifest, with the `npm:name@range` imports of JSR back to `name`.
- * Files already there (and unchanged) are kept.
- * Inside this repository, so the bare imports of its build script (eslint, ...) resolve from our node_modules.
+ * Mengunduh TypeScript mentah (src/ dan scripts/) sebuah versi j-kompact dari JSR ke .j-kompact/<version>/.
+ * Setiap file dicek dengan sha256 di manifest JSR, dan import `npm:name@range` dari JSR dikembalikan jadi `name`.
+ * File yang sudah ada (dan tidak berubah) dipertahankan.
+ * Ditaruh di dalam repo ini supaya import di script build-nya (eslint, ...) ditemukan di node_modules sini.
  *
- * @return The folder of that version
+ * @return Folder versi itu
  */
 async function downloadJKompact(version: string): Promise<string> {
   const base = `https://jsr.io/@jund-fauz/j-kompact/${version}`,
@@ -84,9 +84,9 @@ async function downloadJKompact(version: string): Promise<string> {
     files = Object.entries(manifest).filter(([path]) => /^\/(src|scripts)\//.test(path))
   if (!files.some(([path]) => path === '/scripts/build-gas.ts'))
     throw Error(`j-kompact ${version} on JSR has no scripts/build-gas.ts (needs j-kompact 0.4.0 or later)`)
-  // JSR serves the imports of npm packages as `npm:name@range`, which Bun does not read: they go back to `name`.
-  // The `/* @ts-types=... */` it writes before some of them goes too: `buildGas()` only removes imports that start a line.
-  // The checksum of every written file is kept in .checksums.json, to know which files are already there.
+  // JSR menyajikan import paket npm sebagai `npm:name@range`, yang tidak dibaca Bun: dikembalikan jadi `name`.
+  // `/* @ts-types=... */` yang ditulisnya di depan sebagian import ikut dibuang: `buildGas()` hanya menghapus import di awal baris.
+  // Checksum setiap file yang ditulis disimpan di .checksums.json, untuk tahu file mana yang sudah ada.
   const unNpm = (code: string) => code.replace(/^\/\* @ts-types=.*? \*\/ (?=import )/gm, '').replace(/(['"])npm:((?:@[\w.-]+\/)?[\w.-]+)@[^'"/]+(\/[^'"]*)?\1/g, '$1$2$3$1'),
     checksumsFile = join(dir, '.checksums.json'),
     written: Record<string, string> = existsSync(checksumsFile) ? (JSON.parse as (text: string) => Record<string, string>)(readFileSync(checksumsFile, 'utf8')) : {}
@@ -114,7 +114,7 @@ async function downloadJKompact(version: string): Promise<string> {
 }
 
 /**
- * The top-level declarations of a built file.
+ * Deklarasi top-level di sebuah file hasil build.
  */
 function declarations(code: string): Array<{ kind: string, name: string }> {
   return [...code.matchAll(/^(class|const|let|var|function|async function) +([\w$]+)/gm)]
@@ -122,16 +122,16 @@ function declarations(code: string): Array<{ kind: string, name: string }> {
 }
 
 /**
- * Writes the top-level `var` statements of a built file as one `var` chain, after the other statements:
- * `var a = 1\n\nvar b = 2` -> `var a = 1,\n\n  b = 2`. The comments above a `var` go with it, and the
- * blank lines between the `var`s are kept.
+ * Menulis semua statement `var` top-level di sebuah file hasil build jadi satu rangkaian `var`, setelah statement lain:
+ * `var a = 1\n\nvar b = 2` -> `var a = 1,\n\n  b = 2`. Komentar di atas sebuah `var` ikut dipindah, dan
+ * baris kosong di antara `var` dipertahankan.
  */
 function chainVars(code: string): string {
   const lines = code.split('\n'),
-    // The file header (first line comment) stays first
+    // Header file (komentar baris pertama) tetap paling atas
     header = lines[0]!.startsWith('//') ? lines.shift()! : null,
     isComment = (line: string) => /^(\/\/|\/\*| \*)/.test(line),
-    // A line of the statement above: indented, or closing a bracket
+    // Baris lanjutan statement di atasnya: menjorok, atau menutup kurung
     isContinuation = (line: string) => /^(\s|[}\])])/.test(line) && !/^ \*/.test(line),
     statements: Array<{ comments: string[], blankLine: boolean, lines: string[] }> = []
   let comments: string[] = [], blankLine = false
@@ -177,7 +177,7 @@ function chainVars(code: string): string {
 }
 
 /**
- * Removes a top-level function (and the JSDoc right above it) from a built file.
+ * Menghapus sebuah function top-level (dan JSDoc tepat di atasnya) dari file hasil build.
  */
 function dropFunction(code: string, name: string): string {
   const lines = code.split('\n'),
@@ -198,7 +198,7 @@ function dropFunction(code: string, name: string): string {
 }
 
 /**
- * Replaces the names imported with an alias (`import { KString as BaseKString }`) by the names of the build.
+ * Mengganti nama yang di-import dengan alias (`import { KString as BaseKString }`) dengan nama di hasil build.
  */
 function importAliases(source: string, renamed: Record<string, string>): Record<string, string> {
   const aliases: Record<string, string> = {}
@@ -211,7 +211,7 @@ function importAliases(source: string, renamed: Record<string, string>): Record<
 rmSync(outDir, { recursive: true, force: true })
 rmSync(partsDir, { recursive: true, force: true })
 
-// 1. Build both sources
+// 1. Bangun kedua sumber
 const jKompactFiles: string[] = await buildGas({ srcDir: join(jKompactDir, 'src'), outDir: join(partsDir, 'j-kompact'), header: '' }),
   ownFiles: string[] = await buildGas({ srcDir: 'src', outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
 const read = (part: string, file: string) => readFileSync(join(partsDir, part, file), 'utf8').replace(/^\n/, '')
@@ -220,7 +220,7 @@ const unmapped = jKompactFiles.filter(file => !FILE_OF[file])
 if (unmapped.length)
   throw Error(`No library file for the j-kompact file(s): ${unmapped.join(', ')} (add them to FILE_OF)`)
 
-// 3. Names declared by both
+// 3. Nama yang dideklarasikan keduanya
 const jKompactNames = new Map(jKompactFiles.flatMap(file => declarations(read('j-kompact', file)).map(({ kind, name }) => [name, kind] as const))),
   ownNames = new Map(ownFiles.flatMap(file => declarations(read('kompact-auto', file)).map(({ kind, name }) => [name, kind] as const))),
   renamed: Record<string, string> = {},
@@ -236,7 +236,7 @@ for (const [name, kind] of ownNames) {
     throw Error(`'${name}' is declared by j-kompact (${jKompactNames.get(name)}) and kompact-auto (${kind})`)
 }
 
-// 2. One file per library file
+// 2. Satu file untuk setiap file library
 const files = new Map<string, string[]>()
 const add = (file: string, code: string) => files.set(file, [...(files.get(file) ?? []), code])
 for (const file of jKompactFiles) {
@@ -247,7 +247,7 @@ for (const file of jKompactFiles) {
     code = dropFunction(code, name)
   add(FILE_OF[file]!, code)
 }
-// A `<name>.types.ts` file (type declarations only) goes into `<name>.js`, before its code
+// File `<name>.types.ts` (hanya deklarasi type) masuk ke `<name>.js`, di depan kodenya
 const isTypes = (file: string) => file.endsWith('.types.js')
 for (const file of [...ownFiles.filter(isTypes), ...ownFiles.filter(file => !isTypes(file))]) {
   let code = read('kompact-auto', file)
@@ -265,7 +265,7 @@ for (const [file, parts] of files) {
   writeFileSync(join(outDir, file), code)
 }
 
-// 4. Files copied as they are
+// 4. File yang disalin apa adanya
 const copied = readdirSync('src').filter(file => file.endsWith('.js'))
 for (const file of copied) {
   if (files.has(file))
@@ -273,13 +273,13 @@ for (const file of copied) {
   copyFileSync(join('src', file), join(outDir, file))
 }
 copyFileSync('appsscript.json', join(outDir, 'appsscript.json'))
-// big.js (global `Big`), used by `sum({ needPrecision: true })` of j-kompact
+// big.js (global `Big`), dipakai `sum({ needPrecision: true })` dari j-kompact
 copyFileSync('node_modules/big.js/big.js', join(outDir, '0_Big.js'))
 const internal = readdirSync('.').filter(file => /^Z Internal .*\.js$/.test(file))
 for (const file of internal)
   copyFileSync(file, join(outDir, file))
 
-// 5. No name declared twice
+// 5. Tidak ada nama yang dideklarasikan dua kali
 const seen = new Map<string, string>()
 for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort())
   for (const { kind, name } of declarations(readFileSync(join(outDir, file), 'utf8'))) {
@@ -288,14 +288,14 @@ for (const file of readdirSync(outDir).filter(file => file.endsWith('.js')).sort
     seen.set(name, `${kind} in ${file}`)
   }
 
-// The built files have no module syntax, which Apps Script rejects
+// File hasil build tidak memuat sintaks module, yang ditolak Apps Script
 for (const file of files.keys()) {
   const leftover = readFileSync(join(outDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/^\s*(import|export)\b.*$/m)
   if (leftover)
     throw Error(`Module syntax left in ${file}: ${leftover[0].trim()}`)
 }
 
-// 7. var chains
+// 7. Rangkaian var
 for (const file of CHAINED_VARS) {
   if (!files.has(file))
     throw Error(`${file} in CHAINED_VARS is not a built file`)
