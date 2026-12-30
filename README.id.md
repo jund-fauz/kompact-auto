@@ -639,6 +639,7 @@ storage.get('lastRow')                // 120
 storage.get('tags')                   // KArray ['a', 'b']
 storage.get('lastRow', 'owner')       // KObject { lastRow: 120, owner: 'ana@example.com' }
 storage.get('missing')                // null
+storage.get<number>('lastRow')        // TypeScript: number | null
 storage.add('tags', 'c')              // tags: ['a', 'b', 'c']
 storage.add('config', { mode: 'daily' }, { defaultWrapAs: MASTER.object }) // config: { config: { mode: 'daily' } }
 storage.set(MASTER.initObject({ a: 1, b: 2 }))   // a: 1, b: 2
@@ -650,7 +651,7 @@ storage.deleteAll()
 |---|---|
 | `storage` | Store `Properties` yang diberikan ke `initStorage()` |
 | `localData` | `undefined` sampai `get()` dipanggil dengan beberapa key, lalu berisi `KObject` yang dikembalikan `get()` itu. `set()` (dan karena itu `add()`) juga menulis ke situ dengan `localData.set(keys, values)` (aturan `KObject.set()` di j-kompact); `delete()` dan `deleteAll()` tidak mengubahnya |
-| `get(...keys)` | Membaca properti, satu per satu atau dalam array (array bersarang diratakan; string tidak dipecah). Setiap nilai dibaca dengan `JSON.parse`: key yang tidak ada menghasilkan `null`, dan nilai yang bukan JSON valid (misalnya ditulis manual tanpa tanda kutip) menghasilkan error `SyntaxError`. Satu key: nilainya, dengan object biasa jadi `KObject` dan array jadi `KArray`; selain itu apa adanya. Beberapa key: `KObject` key → nilai, dengan nilai yang tetap berupa object dan array biasa; `KObject` ini juga disimpan di `localData` |
+| `get(...keys)` | Membaca properti, satu per satu atau dalam array (array bersarang diratakan; string tidak dipecah). Setiap nilai dibaca dengan `JSON.parse`: key yang tidak ada menghasilkan `null`, dan nilai yang bukan JSON valid (misalnya ditulis manual tanpa tanda kutip) menghasilkan error `SyntaxError`. Satu key: nilainya, dengan object biasa jadi `KObject` dan array jadi `KArray`; selain itu apa adanya. Beberapa key: `KObject` key → nilai, dengan nilai yang tetap berupa object dan array biasa; `KObject` ini juga disimpan di `localData`. Di TypeScript, type nilainya bisa disebut sendiri (`get<number>('lastRow')` → `number \| null`, `get<number>('a', 'b')` → `KObject<number \| null>`); type itu tidak dicek saat script berjalan. Key yang hanya diberikan dalam satu array tetap memakai type umumnya |
 | `set(keys, values = null)` | Menyimpan nilai dengan `JSON.stringify`, lalu mengembalikan `Storage`. `keys` bisa berupa: satu key dengan nilainya (`set('lastRow', 120)`; tanpa nilai yang disimpan `null`); array key dengan array nilai dengan urutan yang sama (`set(['a', 'b'], [1, 2])`), yang menghasilkan error `Panjang keys dan values tidak sama.` (`keys and values do not have the same length.`) kalau panjangnya berbeda; atau `KObject` (setiap entry disimpan). Object biasa menghasilkan error `TypeError` (`keys.forEach is not a function`): bungkus dulu dengan `MASTER.initObject()`. Array key tanpa nilai menyimpan setiap key dengan indeksnya (`set(['a', 'b'])` menyimpan `a = 0` dan `b = 1`). String key tidak dipecah. Kalau `localData` ada, `localData.set(keys, values)` dipanggil lebih dulu |
 | `add(keys, values, options = {})` | Menambah nilai ke yang sudah tersimpan, lalu menyimpan semuanya dengan `set()` dan mengembalikan `Storage`. `keys`: satu key, string key yang dipisah `', '` (`'a, b'`), atau array. `values`: satu nilai per key, dengan urutan yang sama; string atau nilai yang bukan array dimasukkan ke array dulu, jadi untuk satu key `add('tags', 'c')` sama dengan `add('tags', ['c'])`, dan array sebagai satu nilai ditulis `add('tags', [['c', 'd']])`. Opsi `defaultWrapAs` (default `null`; `MASTER.object` atau `MASTER.array`). Untuk setiap key: kalau hanya **satu** key dan nilai tersimpannya array, nilainya di-push ke array itu (`[1]` + `2` → `[1, 2]`; `[['x']]` mem-push `['x']` sebagai satu item). Selain itu nilai tersimpan diganti: dengan nilai baru, atau dengan `{ [key]: value }` kalau `defaultWrapAs: object`. Karena nilai disimpan lewat `KObject.set()`, nilai berupa array hanya disimpan item **pertamanya**: `defaultWrapAs: array` menyimpan nilainya sendiri, dan `add('n', [[1, 2]])` pada key yang bukan array menyimpan `1`. Dengan beberapa key, array dan object yang tersimpan juga diganti, bukan ditambah. Dengan satu key yang nilai tersimpannya object, object itu dipakai sebagai daftar nilai saat ini: key-nya disimpan dengan nilai baru (tidak digabung) dan setiap key di object tersimpan itu juga disimpan sebagai properti tersendiri |
 | `delete(...keys)` | Menghapus properti, satu per satu atau dalam array (array bersarang diratakan). Mengembalikan `Storage` |
@@ -679,7 +680,7 @@ MASTER.resetCache()       // getFileIdByName('Sales 2026') berikutnya bertanya l
 
 ## j-kompact
 
-File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.18.0) 0.18.0: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.18.0](https://jsr.io/@jund-fauz/j-kompact@0.18.0). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
+File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.19.0) 0.19.0: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.19.0](https://jsr.io/@jund-fauz/j-kompact@0.19.0). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
 
 Nilai `KObject` (dari `column()` dengan `withHeader`, `values()` dengan `assignKeyWith`, `getFileIdsIn()` dengan `withName`, `initStorage().get()`, ...) dibaca dengan `get()` atau dari `object`; sejak j-kompact 0.12.0 key-nya bukan properti:
 
@@ -812,6 +813,7 @@ bun install
 bun run test       # test suite (Vitest)
 bun run typecheck  # tipe src/ dan tests/
 bun run build      # file Apps Script di dist/
+bun run test:gas   # setelah build: tidak ada tipe di dist/ yang jadi any (TypeScript 7 dan 5.9)
 ```
 
 Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact versi yang terpasang dari JSR, lalu membangun keduanya menjadi satu folder file Apps Script.
