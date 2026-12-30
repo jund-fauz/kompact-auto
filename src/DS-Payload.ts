@@ -71,6 +71,11 @@ export class SheetPropertiesPayload extends BaseTypedPayload<SheetPayload> {
     this._content.push('title')
     return this
   }
+
+  index() {
+    this._content.push('index')
+    return this
+  }
 }
 
 export class ProtectedRangePayload extends BaseTypedPayload<SheetPayload> {

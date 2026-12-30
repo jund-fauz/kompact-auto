@@ -1,41 +1,68 @@
+import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 import {
-  between, containOneOf, formatDate, initArray, initDate, initObject, isAllArray, isDate, isEmpty, isObject,
-  isString, isTypeOf, iterate, KArray, type KDate, KObject, lazyWrap, log, match, max, merge, Monthly, notSameWith,
-  localize, Or, parse, repeat, sameWith, shortMonths, sum, trim, unique, wrap
+  between, containOneOf,
+  initArray, initDate, initObject, isAllArray, isDate, isEmpty, isObject,
+  isString, isTypeOf, iterate, KArray, type KDate, KObject, lazyWrap,
+  localize,
+  log, match, max,
+  Monthly, notSameWith,
+  Or, parse, repeat, sameWith, shortMonths, sum, subtract, trim, unique, wrap
 } from '@jund-fauz/j-kompact'
 import { addToGlobalCache, getGlobalCache, resetCache } from './Cache.ts'
 import { toSheetsAPIColor } from './DS-Color.ts'
-import { getColumnLetter, getColumnNum } from './DS-Column.ts'
-import { DSFormula, formula } from './DS-Formula.ts'
+import { getColumnLetter } from './DS-Column.ts'
+import { DSFormula } from './DS-Formula.ts'
 import { BaseTypedPayload, buildPayload, fields, type ProtectedRangePayload, type SheetPropertiesPayload } from './DS-Payload.ts'
-import { editRange, toA1Notation } from './DS-Range.ts'
-import { me, activeSpreadsheetId } from './DS-Session.ts'
+import { editRange } from './DS-Range.ts'
+import type { GridRange } from './DS-Range.types.ts'
+import type {
+  AfterRun, CellInput, CellReader, CellValue,
+  ColumnOptions,
+  ColumnResult,
+  ColumnType,
+  CopyPasteOptions,
+  CustomRequest,
+  DeleteOptions,
+  FindOptions,
+  GetOptions, GetRequest,
+  HeaderOptions,
+  HorizontalAlignment,
+  ManipulationCache,
+  MaxResult, ProcessedRange,
+  ProcessRangeOptions,
+  ProtectionResult,
+  RangeOptions,
+  RangeType,
+  RawRange,
+  RawRangeWithSheet,
+  SelectedColumn, SelectedItem, SelectedItems, SheetProtection,
+  SheetType,
+  SingleColumnType,
+  SingleRange,
+  SingleSheetType,
+  SpreadsheetManipulationOptions,
+  SpreadsheetsService, ValueOptions, ValuesCallback,
+  ValuesInput,
+  ValuesOption,
+  ValuesResult, ValueUpdate
+} from './DS-Request Builder.types.ts'
+import { activeSpreadsheetId, me } from './DS-Session.ts'
 import { getFileIdByName } from './F-Drive.ts'
 import { syncRoles } from './F-Permission.ts'
 import { keysOf, retryValue } from './GAS-Functionality.ts'
 import { initString, type KString } from './JS-String.ts'
 import {
-  Active, Add, All, AsFormatted, AsFormula, AsUnformatted, Background, BooleanRule, CacheType, Center, Column, Daily,
-  DailyHelper, Delete, Filter, Get, GradientRule, Header, Horizontal, InsertRows, Left, MergeAll, MergeHorizontally,
-  MergeVertically, NotEmpty, Overwrite, PasteConditionalFormatting, PasteDataValidation, PasteFormat, PasteFormula,
-  PasteNoBorders, PasteNormal, PasteValues, Protection, Range, RangeAndSheet, Raw, Regex, Right, Row, Sheet,
-  Spreadsheet, Text, Update, UserEntered, Vertical
+  Active, Add, All, AsFormatted,
+  Background, BooleanRule, CacheType,
+  Column, Daily,
+  DailyHelper, Delete, Filter, Get, GradientRule, Header, Horizontal, InsertRows,
+  MergeAll, MergeHorizontally,
+  MergeVertically, NotEmpty, Overwrite,
+  PasteNormal,
+  Protection, Range, RangeAndSheet, Raw, Regex,
+  Row, Sheet,
+  Text, Update, UserEntered, Vertical
 } from './Z Type.ts'
-import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
-import type { ColumnNotation, GridRange } from './DS-Range.types.ts'
-import type {
-  RangeOptions, ColumnType, SingleRange, RangeType, PasteType, ValueRenderOption, Stack, HorizontalAlignment, SheetType, ValuesOption, SpreadsheetManipulationOptions, ProcessRangeOptions, FindOptions,
-  CustomRequest,
-  SingleSheetType,
-  ColumnOptions,
-  HeaderOptions,
-  SingleColumnType,
-  RawRange,
-  RawRangeWithSheet,
-  AfterRun, CellInput, CellReader, CellValue, ColumnResult, CopyPasteOptions, DeleteOptions, GetOptions, GetRequest, ManipulationCache,
-  MaxResult, ProcessedRange, ProtectionResult, SelectedColumn, SelectedItem, SelectedItems, SheetProtection, SpreadsheetsService, ValueOptions, ValuesCallback,
-  ValuesInput, ValuesResult, ValueUpdate
-} from './DS-Request Builder.types.ts'
 
 export class SpreadsheetManipulation {
   requests: KArray<SheetsV4.Request>
@@ -347,6 +374,25 @@ export class SpreadsheetManipulation {
   }
 
   /**
+   * Nomor kolom (mulai dari 1) di sebuah sheet: string selalu nama header (bukan huruf kolom), angka dikembalikan apa adanya.
+   * @internal
+   */
+  columnNumber(column: SingleColumnType, sheet: string): number {
+    return isString(column) ? this.column(column.toString(), { sheet }) : column as number
+  }
+
+  /**
+   * Mengosongkan cache global serta header dan ukuran sheet di object ini, setelah posisi baris/kolom berubah.
+   * @internal
+   */
+  resetLayoutCache() {
+    resetCache()
+    for (const key of Object.keys(this.cache) as Array<keyof ManipulationCache>)
+      if (key.startsWith('headers_') || key.startsWith('max_'))
+        delete this.cache[key]
+  }
+
+  /**
    * Mengambil jumlah maksimum baris atau kolom dari grid properties sheet dengan caching.
    */
   max<Type extends typeof Column | typeof Row, IsLetter extends boolean = false>(type: Type, options: { isLetter?: IsLetter, sheet?: SingleSheetType } = {}): MaxResult<Type, IsLetter> {
@@ -393,6 +439,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengambil data multi-range dengan batchGet, mendukung stack Horizontal/Vertical, filter, dateFormat, withHeader, dan notFiltered.
+   * Range tanpa kolom akhir (`A2:4`) selebar baris terpanjangnya, atau sampai header terakhir dengan `assignKeyWith: Header`.
    */
   values<T = CellValue, Options extends ValuesOption = {}>(ranges: RangeType, options: Options = {} as Options): ValuesResult<T, Options> {
     let rawRanges = lazyWrap(ranges) as SingleRange[]
@@ -460,10 +507,19 @@ export class SpreadsheetManipulation {
     if (this.withLog)
       log('Options:', options)
     let combinedHeaders: string[] = [], widths: number[] = []
-    if (assignKeyWith === Header || (isAll && stack === Horizontal))
-      widths = a1Ranges.map(range => editRange(range).columnCount())
-    if (assignKeyWith === Header) {
-      const headers = this.headers({ sheet: sheet as string, headerRow, unshiftCounts: 0 })
+    const headers = assignKeyWith === Header
+      ? this.headers({ sheet: sheet as string, headerRow, unshiftCounts: 0 })
+      : null
+    if (headers || (isAll && stack === Horizontal))
+      widths = a1Ranges.map((range, no) => {
+        const kRange = editRange(range),
+          columnCount = kRange.columnCount()
+        return match(true, [
+          [columnCount !== Infinity, columnCount],
+          [!!headers, () => max(headers!.length - (kRange.column() || 1) + 1, 0)]
+        ], () => max(0, blocks[no].map(row => row.length)))
+      })
+    if (headers) {
       combinedHeaders = stack === Horizontal
         ? (a1Ranges as string[]).flatMap((range, no) => {
           const startCol = editRange(range).column() || 1,
@@ -488,7 +544,7 @@ export class SpreadsheetManipulation {
               const rowData = value?.[r] ?? [],
                 blockWidth = widths[b]
 
-              for (let c = 0; c <= blockWidth; c++)
+              for (let c = 0; c < blockWidth; c++)
                 newRow[colOffset + c] = rowData?.[c] ?? ''
 
               colOffset += blockWidth
@@ -738,30 +794,65 @@ export class SpreadsheetManipulation {
   }
 
   /**
-   * Mengubah posisi sheet
-   * @param position - one-based index
+   * Langsung memindahkan sheet terpilih ke posisi tertentu, sesuai urutan pilihan.
+   * @param position - Posisi sheet pertama, mulai dari 1.
    */
   changeSheetPosition(position: number): SpreadsheetManipulation {
-    position--
-    return this.addRequests(
-      this.sheet.map(sheet => ({
+    if (this.sheet.length) {
+      const order = this
+        .get({ fields: fields().sheets().properties().title().index(), sheet: null })
+        .sheets!
+        .map(sheet => sheet.properties!)
+        .sort((a, b) => subtract(a.index, b.index))
+        .map(properties => properties.title!),
+        next = order.filter(name => !this.sheet.includes(name))[position - 1]
+      this.batchUpdate({
+        requests: this.sheet.map(sheet => {
+          const index = next ? order.indexOf(next) : order.length,
+            current = order.indexOf(sheet)
+          order.splice(current, 1)
+          order.splice(index > current ? index - 1 : index, 0, sheet)
+          return {
+            updateSheetProperties: {
+              properties: {
+                sheetId: keysOf(this.sheetId)[sheet],
+                index
+              },
+              fields: 'index'
+            }
+          }
+        })
+      })
+    }
+    return this
+  }
+
+  /**
+   * Langsung memindahkan sheet terpilih ke sebelum sheet tertentu, sesuai urutan pilihan.
+   */
+  placeSheetBefore(sheet: string | number): SpreadsheetManipulation {
+    const [target] = this.processSheet([sheet.toString()], null),
+      moved = this.sheet.filter(name => name !== target)
+    if (!target || !moved.length)
+      return this
+    const indexes = parse<number>(
+      this.get({ sheet: null, fields: 'sheets.properties(title,index)' }).sheets!
+        .map(({ properties }) => ({ [properties!.title!]: properties!.index ?? 0 }))
+    )
+    let index = indexes[target]
+    this.batchUpdate({
+      requests: moved.map(name => ({
         updateSheetProperties: {
           properties: {
-            sheetId: keysOf(this.sheetId)[sheet],
-            index: position++
+            sheetId: keysOf(this.sheetId)[name],
+            // Sheets API menghitung index sebelum pemindahan. Sheet dari kanan menggeser target satu posisi, dari kiri tidak.
+            index: indexes[name] > indexes[target] ? index++ : index
           },
           fields: 'index'
         }
       }))
-    )
-  }
-
-  /**
-   * Mengubah posisi sheet sebelum sheet tertentu
-   */
-  placeSheetBefore(sheet: string | number): SpreadsheetManipulation {
-    const target = this.get({ sheet: [sheet.toString()], fields: 'sheets.properties.index' }).sheets?.[0]
-    return target ? this.changeSheetPosition(target.properties!.index! + 1) : this
+    })
+    return this
   }
 
   /**
@@ -881,16 +972,14 @@ export class SpreadsheetManipulation {
   }
 
   /**
-   * Mengubah lebar pixel kolom tertentu via updateDimensionProperties request.
+   * Mengubah lebar pixel kolom tertentu via updateDimensionProperties request. Kolom berupa string adalah nama header.
    */
   resize(columns: ColumnType, sizeInPixel: number): SpreadsheetManipulation {
     const toProcessedColumns = (initArray(columns) as KArray<SingleColumnType>).unique()
 
     return this.addRequests(
       this.sheet.flatMap((sheet: string) => toProcessedColumns.map(nameOrNumber => {
-        const column = typeof nameOrNumber === 'string'
-          ? this.column(nameOrNumber, { sheet })
-          : nameOrNumber as number
+        const column = this.columnNumber(nameOrNumber, sheet)
         return {
           updateDimensionProperties: {
             range: {
@@ -972,6 +1061,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menghapus sheet, proteksi, filter, baris, atau kolom berdasarkan tipe dengan opsi include/except.
+   * Sheet, baris, dan kolom langsung dihapus tanpa menunggu `run()`.
    */
   delete(type: typeof Row | typeof Column | typeof Sheet | typeof Protection | typeof Filter, options: DeleteOptions = {}): SpreadsheetManipulation {
     const { include = null, except = null, number = null, key = null, range = null } = options,
@@ -998,7 +1088,8 @@ export class SpreadsheetManipulation {
             deleteSheet: {
               sheetId: keysOf(this.sheetId)[sheet]
             }
-          }))
+          })),
+          withoutRetry: true
         })
         resetCache()
         break
@@ -1046,9 +1137,10 @@ export class SpreadsheetManipulation {
                 endIndex: last
               }
             }
-          }))
+          })),
+          withoutRetry: true
         })
-        resetCache()
+        this.resetLayoutCache()
         break
     }
     return this
@@ -1116,6 +1208,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menyembunyikan atau menampilkan sheet/baris/kolom via updateSheetProperties atau updateDimensionProperties.
+   * Kolom berupa string adalah nama header, dicari di setiap sheet.
    */
   toggleView(type: typeof Sheet | typeof Row | typeof Column, view: boolean, options: { columnOrRow?: number | string, count?: number, except?: SheetType } = {}): SpreadsheetManipulation {
     const { columnOrRow = null, count = 1, except = null } = options
@@ -1138,8 +1231,9 @@ export class SpreadsheetManipulation {
         })
       return this.addRequests(this.sheet.filter(sheet => !excluded.includes(sheet)).map(add))
     } else {
-      const startIndex = (type === Column && typeof columnOrRow === 'string' ? getColumnNum(columnOrRow) : columnOrRow as number) - 1,
-        add = (sheet: string) => ({
+      const add = (sheet: string) => {
+        const startIndex = (type === Column ? this.columnNumber(columnOrRow as SingleColumnType, sheet) : columnOrRow as number) - 1
+        return {
           updateDimensionProperties: {
             range: {
               sheetId: keysOf(this.sheetId)[sheet],
@@ -1152,73 +1246,84 @@ export class SpreadsheetManipulation {
             },
             fields: 'hiddenByUser'
           }
-        })
+        }
+      }
       return this.addRequests(this.sheet.map(add))
     }
   }
 
   /**
-   * Menyisipkan baris atau kolom baru setelah posisi tertentu dengan opsi inherit format.
+   * Langsung menyisipkan baris atau kolom baru setelah posisi tertentu dengan opsi inherit format.
+   * Angka mulai dari 1, string adalah nama header (hanya untuk kolom).
    */
   insertAfter(columnOrRow: number | string, type: typeof Column | typeof Row, options: { count?: number, inherit?: boolean } = {}): SpreadsheetManipulation {
     if (notSameWith(type, Column, Row))
       throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
-    if (isString(columnOrRow))
-      if (type === Column)
-        columnOrRow = getColumnNum(columnOrRow)
-      else throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
+    if (isString(columnOrRow) && type === Row)
+      throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
 
     const { count = 1, inherit = true } = options,
-      add = (sheet: string) => ({
-        insertDimension: {
-          range: {
-            sheetId: keysOf(this.sheetId)[sheet],
-            dimension: type,
-            startIndex: columnOrRow,
-            endIndex: columnOrRow + count
-          },
-          inheritFromBefore: inherit
+      add = (sheet: string) => {
+        const startIndex = this.columnNumber(columnOrRow, sheet)
+        return {
+          insertDimension: {
+            range: {
+              sheetId: keysOf(this.sheetId)[sheet],
+              dimension: type,
+              startIndex,
+              endIndex: startIndex + count
+            },
+            inheritFromBefore: inherit
+          }
         }
-      }),
+      },
       requests = this.sheet.map(add)
     if (!requests.length)
       return this
     this.batchUpdate({ requests, withoutRetry: true })
-    resetCache()
+    this.resetLayoutCache()
     return this
-  }
-
-  move(columnOrRow: number | string, type: typeof Column | typeof Row, to: number | string, options: { sheet?: SheetType, count?: number } = {}) {
-    if (notSameWith(type, Column, Row))
-      throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
-    if (isString(columnOrRow))
-      if (type === Column)
-        columnOrRow = getColumnNum(columnOrRow) - 1
-      else throw Error(localize({ id: `Baris ${columnOrRow} tidak valid`, en: `The row ${columnOrRow} is not valid` }))
-    if (isString(to))
-      if (type === Column)
-        to = getColumnNum(to) - 1
-      else throw Error(localize({ id: `Baris ${to} tidak valid`, en: `The row ${to} is not valid` }))
-
-    const { sheet = this.sheet, count = 1 } = options,
-      processedSheet = this.processSheet(sheet, null)
-
-    return this
-      .addRequests(processedSheet.map(sheet => ({
-        moveDimension: {
-          source: {
-            sheetId: keysOf(this.sheetId)[sheet.toString()],
-            dimension: type,
-            startIndex: columnOrRow,
-            endIndex: columnOrRow + count
-          },
-          destinationIndex: to
-        }
-      })))
   }
 
   /**
-   * Menyisipkan cell baru pada range dengan shiftDimension Column atau Row.
+   * Langsung memindahkan baris atau kolom ke posisi `to`. Angka adalah indeks mulai dari 0, string adalah nama header (hanya untuk kolom).
+   */
+  move(columnOrRow: number | string, type: typeof Column | typeof Row, to: number | string, options: { sheet?: SheetType, count?: number } = {}) {
+    if (notSameWith(type, Column, Row))
+      throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
+    if (type === Row)
+      for (const row of [columnOrRow, to])
+        if (isString(row))
+          throw Error(localize({ id: `Baris ${row} tidak valid`, en: `The row ${row} is not valid` }))
+
+    const { sheet = this.sheet, count = 1 } = options,
+      /** A header name becomes its zero-based index in the sheet; a number already is one */
+      indexOf = (position: number | string, sheet: string) => isString(position) ? this.columnNumber(position, sheet) - 1 : position,
+      requests = this.processSheet(sheet, null).map(sheet => {
+        const startIndex = indexOf(columnOrRow, sheet)
+        return {
+          moveDimension: {
+            source: {
+              sheetId: keysOf(this.sheetId)[sheet],
+              dimension: type,
+              startIndex,
+              endIndex: startIndex + count
+            },
+            destinationIndex: indexOf(to, sheet)
+          }
+        }
+      })
+
+    if (requests.length) {
+      this.batchUpdate({ requests, withoutRetry: true })
+      this.resetLayoutCache()
+    }
+
+    return this
+  }
+
+  /**
+   * Langsung menyisipkan cell baru pada range dengan shiftDimension Column atau Row.
    */
   insertCell(range: RangeType, type: typeof Column | typeof Row): SpreadsheetManipulation {
     if (!type)
@@ -1235,7 +1340,7 @@ export class SpreadsheetManipulation {
     if (!requests.length)
       return this
     this.batchUpdate({ requests, withoutRetry: true })
-    resetCache()
+    this.resetLayoutCache()
     return this
   }
 
@@ -1373,17 +1478,20 @@ export class SpreadsheetManipulation {
     return this
   }
 
+  /**
+   * Membaca proteksi berdasarkan deskripsinya (`Get`), atau mengantrekan perubahannya: menambah (`Add`), mengganti (`Update`), atau menghapus (`Delete`) editor.
+   * @param description - Deskripsi yang sama persis; string kosong mencari proteksi tanpa deskripsi.
+   * @param action - `Get`, `Add`, `Update`, atau `Delete`. `Delete` tanpa `editors` menghapus proteksinya.
+   * @param options.editors - Email editor yang ditambah, dipasang, atau dihapus (default `[]`).
+   */
   rangeProtection<Action extends typeof Get | typeof Add | typeof Update | typeof Delete>(description: string, action: Action, options: { editors?: string[] } = {}): ProtectionResult<Action> {
     const { editors = [] } = options,
-      baseField: ProtectedRangePayload = fields().sheets().protectedRange().id().description(),
-      getField = () => {
-        if ((action === Delete && editors.length) || action === Add)
-          return baseField.editors()
-        return match<ProtectedRangePayload | SheetPropertiesPayload>(action, {
-          [Get]: baseField.editors().then().properties().title(),
-          [Update]: baseField
-        })
-      },
+      baseField = fields().sheets().protectedRange().id().description(),
+      getField = () => match<string, ProtectedRangePayload | SheetPropertiesPayload>(action, [
+        [action => (action === Delete && !!editors.length) || action === Add, () => baseField.editors()],
+        [Get, () => baseField.editors().then().properties().title()],
+        [Update, baseField]
+      ]),
       prots = this
         .get({ fields: getField() })
         .sheets!
@@ -1444,6 +1552,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menulis satu nilai ke satu atau banyak range, mendukung function callback untuk dynamic values, dan mendukung multi-range dengan distribusi values otomatis.
+   * Range terbuka diisi sampai baris terakhir (`A2:C`) atau kolom terakhir (`A2:4`) yang ada isinya di sheet itu.
    */
   setValues(ranges: RangeType, values: ValuesInput, options: ProcessRangeOptions & { isRaw?: boolean } = {}): SpreadsheetManipulation {
     const isValuesArray: boolean = Array.isArray(values),
@@ -1466,11 +1575,16 @@ export class SpreadsheetManipulation {
     const parsed = typeof values === 'function' ? null : payloadParse(values)
     this.addValueRequests(
       this.processRange(ranges, rest).map((range, no) => {
-        const dsRange = editRange(range),
-          rowCount = dsRange.rowCount(),
-          columnCount = dsRange.columnCount()
+        const kRange = editRange(range),
+          sheet = () => SpreadsheetApp.openById(this.spreadsheetId).getSheetByName(kRange.sheet)!
+        let rowCount = kRange.rowCount(),
+          columnCount = kRange.columnCount()
+        if (rowCount === Infinity)
+          rowCount = max(sheet().getLastRow() - (kRange.row() || 1) + 1, 1)
+        else if (columnCount === Infinity)
+          columnCount = max(sheet().getLastColumn() - (kRange.column() || 1) + 1, 1)
         if (typeof values === 'function') {
-          const calculatedValues = (values as ValuesCallback)(range.split('!')[0], dsRange.column({ isLetter: true }), dsRange.row()),
+          const calculatedValues = (values as ValuesCallback)(range.split('!')[0], kRange.column({ isLetter: true }), kRange.row()),
             isCalculated2d: boolean = Array.isArray(calculatedValues) && (calculatedValues as CellInput[]).every(Array.isArray)
           return {
             range,
@@ -1648,8 +1762,6 @@ export class SpreadsheetManipulation {
       if (this.afterRun)
         this.afterRun(this.requests.length, ...params)
     }
-    // delete this.cache[`max_${Column}`]
-    // delete this.cache[`max_${Row}`]
   }
 
   /**
@@ -1778,11 +1890,9 @@ export class SpreadsheetManipulation {
       headers: KObject<KArray<string>>,
       lastRows: Record<string, number>,
       lastColumns: Record<string, number>
-    /** The length of a header name, or the number of columns of an array */
-    const lengthOf = (column: ColumnType | null | undefined) => (column as string | undefined)?.length ?? 1
     if (rawRangesWithSheet.some(range => {
       const endColumn = (range.at(-1) as RangeOptions | undefined)?.endColumn
-      return isTypeOf('string', range[2], endColumn, { logic: Or }) && initArray([lengthOf(range[2]), lengthOf(endColumn)]).max() > 1
+      return isTypeOf('string', range[2], endColumn, { logic: Or })
     })) {
       const cacheKey = `headers_${this.spreadsheetId}_${processedSheet}_mix_${this.headerRow.filter(key => processedSheet.includes(key)).mapToArray((sheet, headerRow) => `${sheet}:${headerRow}`).join(',') || rawRangesWithSheet[0][3]?.headerRow || 1}` as const
       if (!this.cache[cacheKey]) {
@@ -1830,6 +1940,7 @@ export class SpreadsheetManipulation {
           endColumn = null,
           endRow = null,
           untilLastRow = false,
+          untilLastColumn = false,
           isLastHeader = false,
           rowCount = null,
           columnCount = null,
@@ -1838,6 +1949,8 @@ export class SpreadsheetManipulation {
         const usedEndColumn = endColumn as string | string[]
         if (isAllArray(startColumn, endColumn) && (startColumn as SingleColumnType[])?.length < usedEndColumn?.length)
           throw Error(localize({ id: `Tidak valid. Jumlah endColumns lebih banyak dari startColumns.`, en: `Not valid. There are more endColumns than startColumns.` }))
+        if (untilLastRow && untilLastColumn)
+          throw Error(localize({ id: 'Range terbuka hanya bisa salah satu: untilLastRow (sampai baris terakhir) / untilLastColumn (sampai kolom terakhir)', en: 'Open range can only set for one of: untilLastRow / untilLastColumn' }))
         const wrappedStartColumn = lazyWrap(startColumn) as Array<SingleColumnType>,
           wrappedEndColumn = lazyWrap(endColumn) as Array<SingleColumnType>,
           process = (column: SingleColumnType, no: number) => {
@@ -1871,8 +1984,8 @@ export class SpreadsheetManipulation {
               endColumnLocal = getColumnLetter(endColumnNum)
             } else if (columnCount)
               endColumnLocal = getColumnLetter(startColumnNum + columnCount - 1)
-            if (untilLastRow || endColumnLocal || endRow || rowCount)
-              result += `:${endColumnLocal || startColumn}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
+            if (untilLastColumn || untilLastRow || endColumnLocal || endRow || rowCount)
+              result += `:${!untilLastColumn ? endColumnLocal || startColumn : ''}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
             if (this.withLog)
               log(result)
             return result

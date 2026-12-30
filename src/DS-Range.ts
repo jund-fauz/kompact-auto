@@ -1,9 +1,12 @@
 import { subtract, localize } from '@jund-fauz/j-kompact'
 import { getColumnLetter, getColumnNum } from './DS-Column.ts'
-import { Regex } from './Z Type.ts'
+import { Column, Regex, Row } from './Z Type.ts'
 import type { GridRange, RangeColumn, RangeRow } from './DS-Range.types.ts'
 
-export class DSRange {
+/**
+ * Membaca bagian-bagian notasi A1: nama sheet, kolom, dan baris.
+ */
+export class KRange {
   a1N: string
   withSheet: boolean
   sheet: string
@@ -21,9 +24,15 @@ export class DSRange {
     ).split(':')
   }
 
+  /**
+   * Nomor kolom pertama (mulai dari 1), atau `undefined` kalau tidak ada huruf kolomnya.
+   * @param options.withLastColumn - `true`: array `[kolom pertama, kolom terakhir]`; range satu bagian hanya berisi satu item (default `false`).
+   * @param options.zeroBased - `true`: nomor mulai dari 0; tidak berpengaruh dengan `isLetter` (default `false`).
+   * @param options.isLetter - `true`: huruf kolom, bukan nomor (default `false`).
+   */
   column<WithLastColumn extends boolean = false, IsLetter extends boolean = false>(options: { withLastColumn?: WithLastColumn, zeroBased?: boolean, isLetter?: IsLetter } = {}): RangeColumn<WithLastColumn, IsLetter> {
-    const { withLastColumn = false, zeroBased = false, isLetter = false } = options
-    const columns = this.partialRange.map(a1N => {
+    const { withLastColumn = false, zeroBased = false, isLetter = false } = options,
+      columns = this.partialRange.map(a1N => {
       const column = a1N.match(Regex.ColumnLetter.WithoutNumber)?.[0]
       if (column)
         if (!isLetter)
@@ -35,13 +44,10 @@ export class DSRange {
       : columns[0]) as RangeColumn<WithLastColumn, IsLetter>
   }
 
-  columnCount(): number {
-    const columns = this.column({ withLastColumn: true })
-    if (!columns[0] || columns.length < 2 || !columns[1])
-      return 1
-    return subtract(columns.reverse() as number[]) + 1
-  }
-
+  /**
+   * Nomor baris pertama (mulai dari 1), atau `NaN` kalau tidak ada nomor barisnya.
+   * @param options.withLastRow - `true`: array `[baris pertama, baris terakhir]`; range satu bagian hanya berisi satu item (default `false`).
+   */
   row<WithLastRow extends boolean = false>(options: { withLastRow?: WithLastRow } = {}): RangeRow<WithLastRow> {
     const { withLastRow = false } = options,
       rows = this.partialRange.map(a1N => parseInt(a1N.match(Regex.RowNumber)?.[0] as string))
@@ -50,17 +56,39 @@ export class DSRange {
       : rows[0]) as RangeRow<WithLastRow>
   }
 
-  rowCount(options: { needToFind?: boolean } = {}): number {
-    const { needToFind = false } = options,
-      rows = this.partialRange.map(a1N => a1N.match(Regex.RowNumber)?.[0])
-    if (!rows?.[0] || rows.length < 2 || !rows?.[1])
-      return needToFind ? Infinity : 1
-    return subtract(rows.reverse() as string[]) + 1
+  /**
+   * Jumlah kolom. `1` kalau range hanya satu bagian (`B2`), `Infinity` kalau salah satu sisinya tanpa huruf kolom (`B2:4`).
+   */
+  columnCount(): number {
+    return this.count(Column)
+  }
+
+  /**
+   * Jumlah baris. `1` kalau range hanya satu bagian (`B2`), `Infinity` kalau salah satu sisinya tanpa nomor baris (`B2:D`).
+   */
+  rowCount(): number {
+    return this.count(Row)
+  }
+
+  /**
+   * Jumlah kolom atau baris, dipakai `columnCount()` dan `rowCount()`.
+   * @internal
+   */
+  count(type: typeof Column | typeof Row) {
+    const results = type === Column
+      ? this.column({ withLastColumn: true })
+      : this.row({ withLastRow: true })
+    if (results.length < 2)
+      return 1
+    if (!results[0] || !results[1])
+      return Infinity
+    return subtract(results.reverse() as number[]) + 1
   }
 
   /**
    * Mengonversi string Notasi A1 menjadi format GridRange yang kompatibel dengan API.
    * Beroperasi secara lokal di RAM tanpa pemanggilan jaringan.
+   * Sisi yang terbuka tidak diberi index akhir: `B2:4` sampai kolom terakhir, `B2:D` sampai baris terakhir.
    * @return Objek JSON GridRange.
    */
   toGrid(sheetId: number | null): GridRange {
@@ -69,22 +97,20 @@ export class DSRange {
     const cols = this.column({ withLastColumn: true }),
       rows = this.row({ withLastRow: true }),
       gridRange: GridRange = { sheetId }
-    if (cols[0]) {
+    if (cols[0])
       gridRange.startColumnIndex = cols[0] - 1
-      gridRange.endColumnIndex = cols[0]
-    }
     if (rows[0])
       gridRange.startRowIndex = rows[0] - 1
-    if (cols[1])
-      gridRange.endColumnIndex = cols[1]
+    if (cols[1] || (cols[0] && !rows[1]))
+      gridRange.endColumnIndex = cols[1] ?? cols[0]
     if (rows[1] || (rows[0] && !cols[1]))
       gridRange.endRowIndex = rows[1] ?? rows[0]
     return gridRange
   }
 }
 
-export function editRange(a1N: string): DSRange {
-  return new DSRange(a1N)
+export function editRange(a1N: string): KRange {
+  return new KRange(a1N)
 }
 
 /**

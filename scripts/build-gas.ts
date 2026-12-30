@@ -45,12 +45,12 @@ const jKompactVersion: string = (JSON.parse as (text: string) => { version: stri
     'Error.js': 'JS-Error.js',
     'Iteration.js': 'JS-Iteration.js',
     'Language.js': 'JS-Language.js',
+    'LanguageBase.js': 'JS-Language.js',
     'Logic.js': 'JS-Logic.js',
     'Manipulation.js': 'JS-Manipulation.js',
     'Math.js': 'JS-Math.js',
     'Number.js': 'JS-Number.js',
     'Object.js': 'JS-Object.js',
-    'Operation.js': 'JS-Operation.js',
     'String.js': 'JS-String.js',
     'Type.js': 'Z Type.js'
   },
