@@ -5,7 +5,7 @@ argument-hint: "[what changed, optional]"
 
 Deliver the current changes of `jund-fauz/kompact-auto`: update the README, add the tests, push, open the pull request and merge it. Context from the user: `$ARGUMENTS` (default: determine it yourself from the changes since `origin/main`).
 
-Typing `/deliver` is the permission to edit the README and the tests, commit, push, open the pull request and merge it. It is **not** permission to change `src/` (except the types, see step 2) or to make a breaking change.
+Typing `/deliver` is the permission to edit the README and the tests, commit, push, open the pull request and merge it. It is **not** permission to change `src/` (except the types and the JSDoc, see step 2) or to make a breaking change.
 
 ## 1. Check the state
 
@@ -17,14 +17,19 @@ Typing `/deliver` is the permission to edit the README and the tests, commit, pu
 
 > **STOP on a breaking change.** If code that calls the library today would give another result or fail (a changed default, a removed or renamed function, option or return value), stop here and ask for the user's explicit approval of that change, before preparing the README, tests or pull request. Do not infer approval from the `/deliver` request itself. Approval the user already gave for that specific change in this conversation counts.
 
-## 2. Types
+## 2. Types and JSDoc
 
-- **Adjust the types to the run-time behavior** of every function/method changed since `origin/main`. In `src/` only types may change here (signatures, `src/<name>.types.ts`, casts), never the run-time behavior:
+- **Adjust the types to the run-time behavior** of every function/method changed since `origin/main`. Besides the JSDoc, only types may change in `src/` here (signatures, `src/<name>.types.ts`, casts), never the run-time behavior:
   - Parameters accept every value the code handles on purpose (e.g. `null` / `undefined` when it uses `?? 0`, nested arrays when it flattens) and reject what gives a wrong result or an error.
   - The return type covers every value that can be returned, and depends on the input (generic / overload) when the result does. No `any`, and no cast that hides a possible value.
   - Test it without casts: a call that must compile, and `// @ts-expect-error` for one that must not.
 - A type that is wrong in j-kompact is fixed there, not worked around here: report it.
 - If a narrower type would reject code that compiles today, it is a breaking change: stop and ask (step 1).
+- **JSDoc for every parameter** of every function/method in `src/`, old ones included (internal helpers too), in Indonesian:
+  - A short description of what the function does, then one `@param name - penjelasan` per parameter: what it is for, its default and the effect of its values.
+  - One `@param options.key - penjelasan` per `options` key (and per key of any other object parameter). Keys of a named options type are described in its `.types.ts` instead.
+  - The explanation only, **never the type**: no `@param {string} name`. The type is already in the TypeScript signature.
+  - Follow what the code really does, and correct a description that no longer matches it.
 
 ## 3. README
 
