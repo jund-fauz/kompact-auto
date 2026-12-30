@@ -221,7 +221,14 @@ export function createGasMock(initial: MockData = defaultData()) {
       getUi: () => ({}),
       getActiveSpreadsheet: () => ({ getId: () => data.id, toast: () => {} }),
       getActiveSheet: () => sheetApp,
-      openById: () => ({ getSheetByName: () => sheetApp, createTextFinder: () => textFinder })
+      openById: () => ({
+        getSheetByName: (name: string) => ({
+          ...sheetApp,
+          getLastRow: () => data.sheets[name]?.values.length ?? 0,
+          getLastColumn: () => Math.max(0, ...(data.sheets[name]?.values ?? []).map(row => row.length))
+        }),
+        createTextFinder: () => textFinder
+      })
     },
     MimeType: { GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet', FOLDER: 'application/vnd.google-apps.folder' },
     CacheService: {
