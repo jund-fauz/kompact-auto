@@ -1794,7 +1794,7 @@ export class SpreadsheetManipulation {
    * Menulis satu nilai ke satu atau banyak range, mendukung function callback untuk dynamic values, dan mendukung multi-range dengan distribusi values otomatis.
    * Range terbuka diisi sampai baris terakhir (`A2:C`) atau kolom terakhir (`A2:4`) yang ada isinya di sheet itu.
    * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
-   * @param values - Satu value untuk semua cell, array untuk satu baris (atau satu item per range), array 2D, atau function `(sheet, hurufKolom, baris)` yang mengembalikan salah satunya.
+   * @param values - Satu value untuk semua cell, array untuk satu baris (atau satu item per range, sama untuk setiap sheet), array 2D, atau function `(sheet, hurufKolom, baris)` yang mengembalikan salah satunya.
    * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
    * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
    * @param options.includeInvalid - `true`: range yang headernya tidak ada tetap disertakan sebagai `<sheet>!#SKIP#`; `false`: range itu dibuang (default `false`).
@@ -1819,9 +1819,14 @@ export class SpreadsheetManipulation {
           return value
       }
     }
-    const parsed = typeof values === 'function' ? null : payloadParse(values)
+    const parsed = typeof values === 'function' ? null : payloadParse(values),
+      { sheet = this.sheet, except = null, includeInvalid = false, withoutSheet = false } = rest,
+      // Range yang headernya tidak ada baru dibuang setelah dipasangkan, supaya value range lain tidak bergeser
+      processedRanges = this.processRange(ranges, { ...rest, includeInvalid: true }),
+      /** Jumlah range di setiap sheet: urutan value-nya diulang dari awal untuk setiap sheet */
+      rangesPerSheet = withoutSheet ? processedRanges.length : processedRanges.length / this.processSheet(sheet, except).length
     this.addValueRequests(
-      this.processRange(ranges, rest).map((range, no) => {
+      processedRanges.map((range, no) => ({ range, no: no % rangesPerSheet })).filter(({ range }) => includeInvalid || !range.endsWith('#SKIP#')).map(({ range, no }) => {
         const kRange = editRange(range),
           sheet = () => SpreadsheetApp.openById(this.spreadsheetId).getSheetByName(kRange.sheet)!
         let rowCount = kRange.rowCount(),
