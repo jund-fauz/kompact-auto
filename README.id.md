@@ -680,7 +680,7 @@ MASTER.resetCache()       // getFileIdByName('Sales 2026') berikutnya bertanya l
 
 ## j-kompact
 
-File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.19.1) 0.19.1: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.19.1](https://jsr.io/@jund-fauz/j-kompact@0.19.1). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
+File `JS-*` berisi [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.20.0) 0.20.0: `initArray`, `initObject`, `initDate`, `initString`, fungsi perbandingan dan matematika, `log`, dan helper lainnya, dipanggil dari library (`MASTER.initArray([3, 1, 2])`). Dokumentasinya ada di [jsr.io/@jund-fauz/j-kompact@0.20.0](https://jsr.io/@jund-fauz/j-kompact@0.20.0). Pesan j-kompact dan kompact-auto mengikuti `setLanguage()` dari j-kompact (default bahasa Indonesia).
 
 Nilai `KObject` (dari `column()` dengan `withHeader`, `values()` dengan `assignKeyWith`, `getFileIdsIn()` dengan `withName`, `initStorage().get()`, ...) dibaca dengan `get()` atau dari `object`; sejak j-kompact 0.12.0 key-nya bukan properti:
 

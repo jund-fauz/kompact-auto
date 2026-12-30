@@ -680,7 +680,7 @@ MASTER.resetCache()       // the next getFileIdByName('Sales 2026') asks Drive a
 
 ## j-kompact
 
-The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.19.1) 0.19.1: `initArray`, `initObject`, `initDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.19.1](https://jsr.io/@jund-fauz/j-kompact@0.19.1). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
+The `JS-*` files contain [j-kompact](https://jsr.io/@jund-fauz/j-kompact@0.20.0) 0.20.0: `initArray`, `initObject`, `initDate`, `initString`, the comparison and math functions, `log` and the other helpers, called on the library (`MASTER.initArray([3, 1, 2])`). Their documentation is at [jsr.io/@jund-fauz/j-kompact@0.20.0](https://jsr.io/@jund-fauz/j-kompact@0.20.0). The messages of j-kompact and kompact-auto follow `setLanguage()` of j-kompact (Indonesian by default).
 
 The values of a `KObject` (from `column()` with `withHeader`, `values()` with `assignKeyWith`, `getFileIdsIn()` with `withName`, `initStorage().get()`, ...) are read with `get()` or from `object`; since j-kompact 0.12.0 the keys are not properties:
 
