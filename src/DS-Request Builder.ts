@@ -802,7 +802,7 @@ export class SpreadsheetManipulation {
         .get({ fields: fields().sheets().properties().title().index(), sheet: null })
         .sheets!
         .map(sheet => sheet.properties!)
-        .sort((a, b) => subtract(a.index, b.index))
+        .sort((a, b) => subtract(a.index, b.index, { positive: false }))
         .map(properties => properties.title!),
         next = order.filter(name => !this.sheet.includes(name))[position - 1]
       this.batchUpdate({
