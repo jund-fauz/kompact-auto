@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { initArray, type KArray } from '@jund-fauz/j-kompact'
+import { initArray, initDate, type KArray, Monthly, shortMonths } from '@jund-fauz/j-kompact'
 import { createGasMock, defaultData } from './gas-mock.ts'
 import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 import type { CellValue, CopyPasteOptions, HeaderPosition, RangeType, SheetType, SpreadsheetManipulationOptions, ValuesInput } from '../src/DS-Request Builder.types.ts'
 import { formula } from '../src/DS-Formula.ts'
-import { Column, Get, Header, Protection, Row, Sheet } from '../src/Z Type.ts'
+import { Add, Column, Delete, Get, Header, Protection, Row, Sheet, Update } from '../src/Z Type.ts'
 
 // Request Builder menyimpan Sheets.Spreadsheets saat dimuat: global-nya diisi sebelum meng-import-nya
 const mock = createGasMock()
@@ -28,6 +28,16 @@ describe('createRequest', () => {
     expect(builder.sheetId.object).toEqual({ Data: 0, Rekap: 1 })
     expect([...request(['Data', 'Rekap'], { except: 'Rekap' }).sheet]).toEqual(['Data'])
     expect(mock.calls.filter(call => call[0] === 'get')).toHaveLength(1)
+  })
+
+  it('keeps the month names when Monthly is used with except', () => {
+    const months = [...shortMonths],
+      data = defaultData()
+    data.sheets = Object.fromEntries(months.map((name, index) => [name, { sheetId: index + 10, values: [[name]] }]))
+    mock.reset(data)
+    expect([...request(Monthly, { except: 'JAN' }).sheet]).toEqual(months.slice(1))
+    expect([...shortMonths]).toEqual(months)
+    expect([...request(Monthly).sheet]).toEqual(months)
   })
 
   it('finds the spreadsheet by its title or uses the active one', () => {
@@ -316,6 +326,47 @@ describe('writing (requests and run)', () => {
       ],
       [{ deleteProtectedRange: { protectedRangeId: 11, range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1 } } }]
     ])
+  })
+
+  it('replaces its own protection when protect runs twice', () => {
+    const data = defaultData(),
+      builder = request(),
+      protect = () => builder.protect({ editors: ['a@b.c'] })
+    protect().run()
+    data.sheets.Data!.protectedRanges = [{ protectedRangeId: 99, range: { sheetId: 0 } }]
+    mock.set(data)
+    protect()
+    expect(builder.requests[0]).toEqual({ deleteProtectedRange: { protectedRangeId: 99 } })
+    // Beberapa protect() sebelum run() cukup membaca sekali
+    const reads = () => mock.calls.filter(call => call[0] === 'get').length, before = reads()
+    protect()
+    expect(reads()).toBe(before)
+  })
+
+  it('rejects 0 as a row or column', () => {
+    for (const range of [[0, 1], [1, 0], [1, [1, 0]], [1, 1, { endRow: 0 }], [1, 1, { endColumn: 0 }], [[1, 1], [1, 0]]] as RangeType[])
+      expect(() => request().processRange(range)).toThrow('Baris dan kolom dimulai dari 1')
+    expect([...request().processRange([2, 1, { endColumn: 3 }])]).toEqual(['Data!A2:C2'])
+  })
+
+  it('writes the date in the last column of every sheet', () => {
+    const builder = request(['Data', 'Rekap'])
+    builder.updateDate(initDate(new Date(2026, 0, 5)))
+    expect([...builder.valueRequests.map(({ range }) => range)]).toEqual(['Data', 'Rekap'].flatMap(sheet => [1, 2].map(row => `${sheet}!${request(sheet).max(Column, { isLetter: true })}${row}`)))
+  })
+
+  it('skips the sheets without protections in rangeProtection', () => {
+    const data = defaultData()
+    data.sheets.Data!.protectedRanges!.forEach(prot => prot.editors = { users: ['a@b.c'] })
+    mock.reset(data)
+    const both = () => request(['Data', 'Rekap'])
+    expect([...both().rangeProtection('kunci', Get)].map(({ protectedRangeId, sheet }) => [protectedRangeId, sheet])).toEqual([[11, 'Data']])
+    expect([...request('Rekap').rangeProtection('kunci', Get)]).toEqual([])
+    for (const action of [Add, Update, Delete] as const) {
+      const builder = both()
+      builder.rangeProtection('kunci', action, { editors: ['b@b.c'] })
+      expect(builder.requests).toHaveLength(1)
+    }
   })
 
   it('deletes sheets right away', () => {

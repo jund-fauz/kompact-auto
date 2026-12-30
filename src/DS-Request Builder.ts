@@ -159,7 +159,7 @@ export class SpreadsheetManipulation {
         this.sheet = initArray(iterate(i => `${i}`, { until: 31, withReturnValue: true }))
         break
       case Monthly:
-        this.sheet = shortMonths as KArray<string>
+        this.sheet = initArray<string>([...shortMonths])
         break
       case Active:
         this.sheet = initArray(this.selectedSheet().getName())
@@ -936,9 +936,13 @@ export class SpreadsheetManipulation {
    * @param date - Tanggal dari `initDate()`.
    */
   updateDate(date: KDate): SpreadsheetManipulation {
+    this.sheet.forEach(sheet => {
+      const column = this.max(Column, { sheet })
+      this
+        .setValues([1, column], date.year, { sheet })
+        .setValues([2, column], date.month, { sheet })
+    })
     return this
-      .setValues([1, 0], date.year)
-      .setValues([2, 0], date.month)
   }
 
   /**
@@ -1729,7 +1733,7 @@ export class SpreadsheetManipulation {
         .get({ fields: getField() })
         .sheets!
         .flatMap((sheet: SheetsV4.Sheet) => {
-          const result: SheetProtection[] = sheet.protectedRanges!.filter(prot => description ? prot.description === description : !prot.description)
+          const result: SheetProtection[] = (sheet.protectedRanges ?? []).filter(prot => description ? prot.description === description : !prot.description)
           if (action === Get)
             result.forEach(prot => {
               prot.sheet = sheet.properties!.title
@@ -1918,6 +1922,8 @@ export class SpreadsheetManipulation {
       this.processRequest(...params)
       this.processEdit()
     }
+    // Dibaca ulang oleh protect(): proteksi di spreadsheet bisa sudah berubah
+    delete this.deleteProtections
     if (total)
       log(localize({ id: 'Berhasil mengeksekusi', en: 'Executed' }), total, localize({ id: 'request pada spreadsheet', en: 'request(s) on the spreadsheet' }), this.spreadsheet)
     else
@@ -2153,6 +2159,11 @@ export class SpreadsheetManipulation {
     let wrappedProcessedRange = (!Array.isArray(processedRange[0])
       ? wrap(processedRange)
       : processedRange) as KArray<RawRange>
+    if (wrappedProcessedRange.some(range => {
+      const { endRow, endColumn } = (isObject(range.at(-1)) ? range.at(-1) : {}) as RangeOptions
+      return [...range.slice(0, isObject(range.at(-1)) ? -1 : undefined), endRow, endColumn].flat().includes(0)
+    }))
+      throw Error(localize({ id: 'Tidak valid. Baris dan kolom dimulai dari 1. Untuk sampai baris / kolom terakhir, pakai untilLastRow / untilLastColumn.', en: 'Not valid. Rows and columns start at 1. Use untilLastRow / untilLastColumn to reach the last row / column.' }))
     let rawRangesWithSheet = processedSheet.flatMap(sheet =>
       wrappedProcessedRange.map(range => {
         return typeof range?.[0] === 'number'
@@ -2164,9 +2175,7 @@ export class SpreadsheetManipulation {
     ) as KArray<RawRangeWithSheet>
 
     let
-      headers: KObject<KArray<string>>,
-      lastRows: Record<string, number>,
-      lastColumns: Record<string, number>
+      headers: KObject<KArray<string>>
     if (rawRangesWithSheet.some(range => {
       const endColumn = (range.at(-1) as RangeOptions | undefined)?.endColumn
       return isTypeOf('string', range[2], endColumn, { logic: Or })
@@ -2191,17 +2200,6 @@ export class SpreadsheetManipulation {
       headers = this.cache[cacheKey]
       if (this.withLog)
         log(headers)
-    }
-
-    if (rawRangesWithSheet.some(range => sameWith(0, range[1], range[2], range[3]?.endRow, range[3]?.endColumn, {
-      logic: Or,
-      withLog: false
-    }))) {
-      const key = `max_${sheet}_mix` as const
-      if (!this.cache[key])
-        this.cache[key] = this.get({ fields: 'sheets(properties(title,gridProperties(rowCount,columnCount)))' }).sheets as SheetsV4.Sheet[]
-      lastRows = parse<number>(this.cache[key].map(({ properties }) => ({ [properties!.title!]: properties!.gridProperties!.rowCount! })))
-      lastColumns = parse<number>(this.cache[key].map(({ properties }) => ({ [properties!.title!]: properties!.gridProperties!.columnCount! })))
     }
 
     let results = rawRangesWithSheet
@@ -2237,14 +2235,14 @@ export class SpreadsheetManipulation {
               ? (isLastHeader
                 ? sheetHeaders?.lastIndexOf(column)
                 : sheetHeaders?.findIndexInOrder(header => header === column, headerOrder))! + 1
-              : column || lastColumns[sheet]
+              : column
             if (!startColumnNum) {
               log('DEBUG: sheet:', sheet, 'column=', column, 'headers=', sheetHeaders, 'startColumnNum=', startColumnNum)
               log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), column, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
               return `${sheet}!#SKIP#`
             }
             let startColumn = getColumnLetter(startColumnNum),
-              result = `${sheet}!${startColumn}${startRow || lastRows[sheet]}`
+              result = `${sheet}!${startColumn}${startRow}`
             let endColumnLocal = wrappedEndColumn[no]
             if (endColumnLocal != null) {
               if (endColumnLocal instanceof String)
@@ -2253,7 +2251,7 @@ export class SpreadsheetManipulation {
                 ? (isLastHeader
                   ? sheetHeaders?.lastIndexOf(endColumnLocal)
                   : sheetHeaders?.findIndexInOrder(header => header === endColumnLocal, headerOrder))! + 1
-                : endColumnLocal || lastColumns[sheet]
+                : endColumnLocal
               if (!endColumnNum) {
                 log('Sheet', sheet, localize({ id: 'tidak memiliki kolom', en: 'has no column' }), endColumnLocal, localize({ id: '. Range dilewati', en: '. The range is skipped' }))
                 return `${sheet}!#SKIP#`
@@ -2262,7 +2260,7 @@ export class SpreadsheetManipulation {
             } else if (columnCount)
               endColumnLocal = getColumnLetter(startColumnNum + columnCount - 1)
             if (untilLastColumn || untilLastRow || endColumnLocal || endRow || rowCount)
-              result += `:${!untilLastColumn ? endColumnLocal || startColumn : ''}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow ?? lastRows[sheet] : ''}`
+              result += `:${!untilLastColumn ? endColumnLocal || startColumn : ''}${!untilLastRow ? rowCount ? (startRow + rowCount - 1) : endRow ?? startRow : ''}`
             if (this.withLog)
               log(result)
             return result

@@ -132,7 +132,8 @@ export function createGasMock(initial: MockData = defaultData()) {
     const sheet = data.sheets[title]!
     return {
       properties: { sheetId: sheet.sheetId, title, index, gridProperties: { rowCount: 1000, columnCount: 26 } },
-      protectedRanges: clone(sheet.protectedRanges ?? []),
+      // Seperti API asli: sheet tanpa proteksi dikirim tanpa field ini
+      ...(sheet.protectedRanges?.length ? { protectedRanges: clone(sheet.protectedRanges) } : {}),
       filterViews: clone(sheet.filterViews ?? []),
       data: [{ rowMetadata: (sheet.hidden ?? []).map(hidden => hidden ? { hiddenByFilter: true } : {}) }]
     }

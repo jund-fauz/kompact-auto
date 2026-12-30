@@ -74,9 +74,9 @@ export type CustomRequest = {
 }
 
 export type RangeOptions = {
-  /** Kolom akhir: nomor (`0`: kolom terakhir) atau nama header (default: sama dengan kolom awal) */
+  /** Kolom akhir: nomor mulai dari 1 (`0`: error) atau nama header (default: sama dengan kolom awal) */
   endColumn?: SingleColumnType,
-  /** Baris akhir (default: sama dengan baris awal) */
+  /** Baris akhir, mulai dari 1 (`0`: error; default: sama dengan baris awal) */
   endRow?: number,
   /** `true`: sampai baris terakhir (`B2:E`); error bersama `untilLastColumn` (default `false`) */
   untilLastRow?: boolean,
@@ -263,7 +263,5 @@ export type ManipulationCache = {
   /** Nama sheet -> jumlah baris */
   max_ROWS?: KObject<number>,
   /** Dari `processRange()`: nama sheet -> baris header */
-  [headersKey: `headers_${string}`]: KObject<KArray<string>>,
-  /** Dari `processRange()`: sheet beserta ukuran grid-nya */
-  [sizesKey: `max_${string}_mix`]: SheetsV4.Sheet[]
+  [headersKey: `headers_${string}`]: KObject<KArray<string>>
 }
