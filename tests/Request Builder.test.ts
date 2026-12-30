@@ -268,31 +268,51 @@ describe('writing (requests and run)', () => {
     expect(apiCalls()).toEqual([['batchUpdate', 'SPREADSHEET_ID', { requests: [{ deleteSheet: { sheetId: 1 } }] }]])
   })
 
-  it('places the sheets before another one right away', () => {
+  const fiveSheets = () => {
     const data = defaultData()
     data.sheets = Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map((name, index) => [name, { sheetId: index + 10, values: [[name]] }]))
-    /** The order after the calls, with the index rules of the Sheets API ("before the move" indexes) */
-    const place = (sheets: string[], before: string) => {
-      mock.reset(data)
-      globalThis._appCache = undefined
-      request(sheets).placeSheetBefore(before)
-      const order = Object.values(data.sheets).map(sheet => sheet.sheetId)
-      apiCalls().flatMap(call => (call[2] as SheetsV4.BatchUpdateSpreadsheetRequest).requests!).forEach(({ updateSheetProperties }) => {
-        const { sheetId, index } = updateSheetProperties!.properties!, current = order.indexOf(sheetId!)
-        order.splice(current, 1)
-        order.splice(index! > current ? index! - 1 : index!, 0, sheetId!)
-      })
-      return order.map(id => 'ABCDE'[id - 10]).join('')
-    }
+    return data
+  }
+  /** The order after the calls, with the index rules of the Sheets API ("before the move" indexes) */
+  const orderAfter = (sheets: string[], move: (builder: InstanceType<typeof SpreadsheetManipulation>) => unknown) => {
+    mock.reset(fiveSheets())
+    globalThis._appCache = undefined
+    move(request(sheets))
+    const order = Object.values(fiveSheets().sheets).map(sheet => sheet.sheetId)
+    apiCalls().flatMap(call => (call[2] as SheetsV4.BatchUpdateSpreadsheetRequest).requests!).forEach(({ updateSheetProperties }) => {
+      const { sheetId, index } = updateSheetProperties!.properties!, current = order.indexOf(sheetId!)
+      order.splice(current, 1)
+      order.splice(index! > current ? index! - 1 : index!, 0, sheetId!)
+    })
+    return order.map(id => 'ABCDE'[id - 10]).join('')
+  }
+
+  it('places the sheets before another one right away', () => {
+    const place = (sheets: string[], before: string) => orderAfter(sheets, builder => builder.placeSheetBefore(before))
     expect(place(['E'], 'B')).toBe('AEBCD')
     expect(place(['A'], 'D')).toBe('BCADE')
     expect(place(['A', 'B'], 'E')).toBe('CDABE')
     expect(place(['A', 'E', 'D'], 'C')).toBe('BAEDC')
     expect(place(['C', 'E'], 'C')).toBe('ABECD')
-    mock.reset(data)
+    mock.reset(fiveSheets())
     request('A').placeSheetBefore('A').placeSheetBefore('Z')
     expect(apiCalls()).toEqual([])
     expect(mock.logs).toContain('Sheet Z tidak ada. SKIP.')
+  })
+
+  it('moves the sheets to a position right away', () => {
+    const move = (sheets: string[], position: number) => orderAfter(sheets, builder => builder.changeSheetPosition(position))
+    expect(move(['A'], 3)).toBe('BCADE')
+    expect(move(['D'], 2)).toBe('ADBCE')
+    expect(move(['C'], 3)).toBe('ABCDE')
+    expect(move(['A'], 5)).toBe('BCDEA')
+    expect(move(['A', 'D'], 3)).toBe('BCADE')
+    expect(move(['E', 'A'], 2)).toBe('BEACD')
+    // Too far to the right: the last sheets
+    expect(move(['A', 'B'], 5)).toBe('CDEAB')
+    mock.reset()
+    request('JUL').changeSheetPosition(1)
+    expect(apiCalls()).toEqual([])
   })
 
   it('skips the sheets that do not exist', () => {
