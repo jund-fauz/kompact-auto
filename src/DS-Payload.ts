@@ -2,6 +2,10 @@ import { initObject, KObject } from '@jund-fauz/j-kompact'
 import { keysOf } from './GAS-Functionality.ts'
 import type { PayloadBuilder, PayloadContent } from './DS-Payload.types.ts'
 
+/**
+ * Menyusun string `fields` Sheets API.
+ * @param payload - Rangkaian dari `fields()`, `KObject` (`key(isi)`), atau array yang item-itemnya digabung dengan koma.
+ */
 export function buildPayload(payload: PayloadContent | PayloadBuilder): string {
   switch (true) {
     case payload instanceof BaseTypedPayload:
@@ -30,6 +34,11 @@ export class BaseTypedPayload<T extends SheetPayload | null, Content extends Pay
   _key: string
   _content: Content
 
+  /**
+   * @param payload - Bagian induknya, tempat `then()` kembali; `null` untuk bagian paling atas.
+   * @param key - Nama bagian ini di `fields` (default string kosong).
+   * @param content - Isi awal bagian ini (default `null`: array kosong).
+   */
   constructor(payload: T, key: string = '', content: Content | null = null) {
     this._payload = payload
     this._key = key
@@ -63,6 +72,9 @@ export class SheetPayload extends BaseTypedPayload<null, KObject<PayloadContent>
 }
 
 export class SheetPropertiesPayload extends BaseTypedPayload<SheetPayload> {
+  /**
+   * @param payload - Bagian `sheets` yang memuatnya.
+   */
   constructor(payload: SheetPayload) {
     super(payload, 'properties')
   }
@@ -79,6 +91,9 @@ export class SheetPropertiesPayload extends BaseTypedPayload<SheetPayload> {
 }
 
 export class ProtectedRangePayload extends BaseTypedPayload<SheetPayload> {
+  /**
+   * @param payload - Bagian `sheets` yang memuatnya.
+   */
   constructor(payload: SheetPayload) {
     super(payload, 'protectedRanges');
   }

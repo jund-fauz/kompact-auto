@@ -1,6 +1,6 @@
-// Internal Use
+// Untuk pemakaian internal
 // noinspection JSValidateJSDoc,ES6ConvertVarToLetConst
-// array, object, kArray, kObject, Monthly, Ascending, Descending, And and Or come from j-kompact (Type.ts)
+// array, object, kArray, kObject, Monthly, Ascending, Descending, And, dan Or berasal dari j-kompact (Type.ts)
 
 export const CacheType = Object.freeze({
   Header: 'headers',
@@ -9,7 +9,7 @@ export const CacheType = Object.freeze({
   FileIds: 'fileIds'
 })
 
-// External Use
+// Untuk pemakaian luar
 export const ui = (): GoogleAppsScript.Base.Ui => SpreadsheetApp.getUi()
 
 export const Button = () => ui().Button
@@ -19,7 +19,7 @@ export const ButtonSet = () => ui().ButtonSet
 export const {RANGE: RangeProt, SHEET: SheetProt} = SpreadsheetApp.ProtectionType
 export const {GOOGLE_SHEETS: Spreadsheet, FOLDER: Folder} = MimeType
 
-/** Sheet Type for Request Builder */
+/** Jenis sheet untuk Request Builder */
 export const Daily = 'DAILY'
 export const DailyHelper = 'DAILY_HELPER'
 export const Active = 'ACTIVE'
@@ -43,11 +43,11 @@ export const RangeAndSheet = `${Range}&${Sheet}`
 
 export const NotEmpty = '#NOT_EMPTY#'
 
-/** Color Type */
+/** Jenis warna */
 export const Text = 'TEXT'
 export const Background = 'BACKGROUND'
 
-/** Conditional Formatting */
+/** Format bersyarat (conditional formatting) */
 export const BooleanRule = 'booleanRule'
 export const GradientRule = 'gradientRule'
 
@@ -71,20 +71,20 @@ export const Regex = Object.freeze({
 
 /** #Sheets API */
 
-/** ValueRenderOption */
+/** Cara nilai dibaca (`ValueRenderOption`) */
 export const AsFormatted = 'FORMATTED_VALUE'
 export const AsUnformatted = 'UNFORMATTED_VALUE'
 export const AsFormula = 'FORMULA'
 
-/** ValueInputOption */
+/** Cara nilai ditulis (`ValueInputOption`) */
 export const Raw = 'RAW'
 export const UserEntered = 'USER_ENTERED'
 
-/** InsertDataOption */
+/** Cara data ditambahkan (`InsertDataOption`) */
 export const InsertRows = 'INSERT_ROWS'
 export const Overwrite = 'OVERWRITE'
 
-/** PasteType */
+/** Yang ditempel (`PasteType`) */
 export const PasteValues = 'PASTE_VALUES'
 export const PasteNormal = 'PASTE_NORMAL'
 export const PasteFormat = 'PASTE_FORMAT'
@@ -93,7 +93,7 @@ export const PasteDataValidation = 'PASTE_DATA_VALIDATION'
 export const PasteConditionalFormatting = 'PASTE_CONDITIONAL_FORMATTING'
 export const PasteNoBorders = 'PASTE_NO_BORDERS'
 
-/** MergeType */
+/** Cara cell digabung (`MergeType`) */
 export const MergeAll = 'MERGE_ALL'
 export const MergeVertically = 'MERGE_COLUMNS'
 export const MergeHorizontally = 'MERGE_ROWS'
@@ -104,7 +104,7 @@ export const White = {
   blue: 1
 }
 
-/** Filter Condition */
+/** Kondisi filter */
 export const DateBefore = 'DATE_BEFORE'
 export const DateAfter = 'DATE_AFTER'
 export const DateOnOrBefore = 'DATE_ON_OR_BEFORE'
@@ -138,7 +138,7 @@ export const NotOneOfList = 'NOT_ONE_OF_LIST'
 export const NotOneOfRange = 'NOT_ONE_OF_RANGE'
 export const CustomFormula = 'CUSTOM_FORMULA'
 
-/** Relative Date Condition */
+/** Kondisi tanggal relatif */
 export const Tomorrow = 'TOMORROW'
 export const Today = 'TODAY'
 export const Yesterday = 'YESTERDAY'
@@ -146,10 +146,10 @@ export const PastWeek = 'PAST_WEEK'
 export const PastMonth = 'PAST_MONTH'
 export const PastYear = 'PAST_YEAR'
 
-/** Spreadsheet Value */
+/** Nilai di spreadsheet */
 export const InvalidValues = ['#REF', '#ERROR!', 'Loading...', '#VALUE!']
 
-/** Action */
+/** Aksi */
 export const Get = 'Get'
 export const Add = 'Add'
 export const Update = 'Update'

@@ -3,7 +3,10 @@ import type { RetryOptions } from './GAS-Functionality.types.ts'
 import type { JsonValue } from './GAS-API.types.ts'
 
 /**
- * `retry()` with the value of `func`, or `null` when every attempt fails.
+ * `retry()` yang mengembalikan hasil `func`, atau `null` kalau semua percobaan gagal.
+ * @param func - Function yang dicoba.
+ * @param options.attempts - Jumlah percobaan maksimum (default `3`).
+ * @param options.waitingInSec - Jeda sebelum mencoba lagi dalam detik, dikali nomor percobaannya (default `2`).
  * @internal
  */
 export function retryValue<T>(func: () => T, options: RetryOptions = {}): T | null {
@@ -11,8 +14,9 @@ export function retryValue<T>(func: () => T, options: RetryOptions = {}): T | nu
 }
 
 /**
- * The plain object of a `KObject`, to read and write its keys directly (`keysOf(object)[key]`):
- * since j-kompact 0.12.0 they are not properties of the `KObject`.
+ * Object biasa di dalam `KObject`, untuk membaca dan menulis key-nya langsung (`keysOf(object)[key]`):
+ * sejak j-kompact 0.12.0 key-nya bukan properti `KObject`.
+ * @param object - `KObject` yang isinya dibaca atau ditulis.
  * @internal
  */
 export function keysOf<T>(object: KObject<T>): Record<string, T | undefined> {
@@ -21,6 +25,7 @@ export function keysOf<T>(object: KObject<T>): Record<string, T | undefined> {
 
 /**
  * `JSON.parse()` typed as what JSON can hold.
+ * @param text - Teks JSON. Error kalau tidak valid.
  * @internal
  */
 export function parseJson(text: string): JsonValue {

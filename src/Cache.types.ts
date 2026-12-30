@@ -1,13 +1,13 @@
 /**
- * The cache of the running script (also kept in the script cache).
+ * Cache script yang sedang berjalan (juga disimpan di script cache).
  */
 export type GlobalCache = {
-  /** `<spreadsheetId>_<sheet>_<headerRow>` -> the header row */
+  /** `<spreadsheetId>_<sheet>_<headerRow>` -> baris header */
   headers: Record<string, string[]>,
-  /** Folder path -> folder id */
+  /** Path folder -> ID folder */
   folderIds: Record<string, string>,
-  /** Folder path + file name -> file id */
+  /** Path folder + nama file -> ID file */
   fileIds: Record<string, string>,
-  /** Spreadsheet id -> sheet name -> sheet id */
+  /** ID spreadsheet -> nama sheet -> ID sheet */
   sheetIds: Record<string, Record<string, number>>
 }

@@ -2,13 +2,13 @@ import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 
 export type GridRange = SheetsV4.GridRange
 
-/** A column as a letter (`IsLetter` is `true`) or as a number. */
+/** Kolom berupa huruf (`IsLetter` bernilai `true`) atau angka. */
 export type ColumnNotation<IsLetter> = IsLetter extends true ? string : number
 
-/** The start column, or every column with `WithLastColumn`. `undefined`: the A1 notation has no column. */
+/** Kolom awal, atau semua kolom dengan `WithLastColumn`. `undefined`: notasi A1-nya tidak punya kolom. */
 export type RangeColumn<WithLastColumn, IsLetter> = WithLastColumn extends true
   ? Array<ColumnNotation<IsLetter> | undefined>
   : ColumnNotation<IsLetter> | undefined
 
-/** The start row, or every row with `WithLastRow`. `NaN`: the A1 notation has no row. */
+/** Baris awal, atau semua baris dengan `WithLastRow`. `NaN`: notasi A1-nya tidak punya baris. */
 export type RangeRow<WithLastRow> = WithLastRow extends true ? number[] : number

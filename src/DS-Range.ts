@@ -12,6 +12,9 @@ export class KRange {
   sheet: string
   partialRange: string[]
 
+  /**
+   * @param a1N - Notasi A1, dengan atau tanpa nama sheet. Tidak dicek valid atau tidaknya.
+   */
   constructor(a1N: string) {
     this.a1N = a1N
     this.withSheet = this.a1N.includes('!')
@@ -72,6 +75,7 @@ export class KRange {
 
   /**
    * Jumlah kolom atau baris, dipakai `columnCount()` dan `rowCount()`.
+   * @param type - `Column` menghitung kolom, `Row` menghitung baris.
    * @internal
    */
   count(type: typeof Column | typeof Row) {
@@ -89,6 +93,7 @@ export class KRange {
    * Mengonversi string Notasi A1 menjadi format GridRange yang kompatibel dengan API.
    * Beroperasi secara lokal di RAM tanpa pemanggilan jaringan.
    * Sisi yang terbuka tidak diberi index akhir: `B2:4` sampai kolom terakhir, `B2:D` sampai baris terakhir.
+   * @param sheetId - ID sheet untuk hasilnya; nama sheet di notasi A1 tidak dipakai. `null` menghasilkan error.
    * @return Objek JSON GridRange.
    */
   toGrid(sheetId: number | null): GridRange {
@@ -109,6 +114,10 @@ export class KRange {
   }
 }
 
+/**
+ * Membuat `KRange` dari notasi A1.
+ * @param a1N - Notasi A1, dengan atau tanpa nama sheet (`'B2'`, `'A2:C'`, `'Sheet1!B2:D10'`).
+ */
 export function editRange(a1N: string): KRange {
   return new KRange(a1N)
 }

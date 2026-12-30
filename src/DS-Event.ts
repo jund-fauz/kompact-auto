@@ -2,6 +2,11 @@ import { log } from '@jund-fauz/j-kompact'
 import { getColumnLetter } from './DS-Column.ts'
 import type { Event, EventDetail, RemoteEventDetail } from './DS-Event.types.ts'
 
+/**
+ * Mengubah event edit jadi object biasa, dan mencetak range, value, dan pengeditnya ke log.
+ * @param e - Object event dari trigger `onEdit(e)`.
+ * @param options.columnInLetter - `true`: `column` berupa huruf (`B`); `false`: nomor mulai dari 1 (default `false`).
+ */
 export function getEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): EventDetail {
   const { columnInLetter = false } = options,
     range = e.range,
@@ -19,6 +24,11 @@ export function getEventDetail(e: Event, options: { columnInLetter?: boolean } =
   }
 }
 
+/**
+ * Sama seperti `getEventDetail()`, ditambah `spreadsheetId`.
+ * @param e - Object event dari trigger `onEdit(e)`.
+ * @param options.columnInLetter - `true`: `column` berupa huruf (`B`); `false`: nomor mulai dari 1 (default `false`).
+ */
 export function getRemoteEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): RemoteEventDetail {
   return {
     spreadsheetId: e.source.getId(),

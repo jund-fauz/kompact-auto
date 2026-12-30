@@ -1,9 +1,9 @@
 export type Event = {
   range: GoogleAppsScript.Spreadsheet.Range
   source: GoogleAppsScript.Spreadsheet.Spreadsheet
-  /** Missing when the edited range has many cells, or when the cell is emptied */
+  /** Tidak ada kalau range yang diedit berisi banyak cell, atau kalau cell-nya dikosongkan */
   value?: string
-  /** Missing when the edited range has many cells, or when the cell was empty */
+  /** Tidak ada kalau range yang diedit berisi banyak cell, atau kalau cell-nya tadinya kosong */
   oldValue?: string
   user: GoogleAppsScript.Base.User
 }
@@ -11,7 +11,7 @@ export type Event = {
 export type EventDetail = {
   sheet: string
   range: string
-  /** A letter with `columnInLetter`, else a number */
+  /** Huruf dengan `columnInLetter`, selain itu angka */
   column: string | number
   row: number
   user: string

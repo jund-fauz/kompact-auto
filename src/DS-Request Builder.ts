@@ -26,6 +26,7 @@ import type {
   FindOptions,
   GetOptions, GetRequest,
   HeaderOptions,
+  HeaderPosition,
   HorizontalAlignment,
   ManipulationCache,
   MaxResult, ProcessedRange,
@@ -86,6 +87,19 @@ export class SpreadsheetManipulation {
   sheetId: KObject<number>
   deleteProtections?: SheetsV4.Sheet[]
 
+  /**
+   * @param spreadsheetIdOrTitle - ID spreadsheet, atau nama lengkap filenya di Drive kalau mengandung spasi (default `null`: spreadsheet yang aktif).
+   * @param sheet - Sheet yang dipilih, sama seperti di `selectSheet()` (default `null`: belum ada sheet yang dipilih).
+   * @param options.requests - Request Sheets API yang sudah ada di antrean `run()` (default `null`: antrean kosong).
+   * @param options.valueRequests - Update value `{ range, values }` yang sudah ada di antrean `run()` (default `null`: antrean kosong).
+   * @param options.customRequests - Pekerjaan tambahan untuk `run()`; hanya key `grant` yang dikenal, lihat `grant()` (default `null`: tidak ada).
+   * @param options.except - Nama sheet yang dikeluarkan dari pilihan (default `null`: tidak ada).
+   * @param options.batch - Jumlah maksimum request, update value, atau range yang dikosongkan dalam satu panggilan API (default `1000`).
+   * @param options.withoutRetry - `true`: `batchUpdate()` hanya mencoba sekali; `false`: sampai 3 kali (default `false`).
+   * @param options.afterRun - Function yang dipanggil `run()` setiap selesai satu batch request, dengan jumlah request yang tersisa lalu argumen `run()` (default `null`: tidak ada).
+   * @param options.withLog - `true`: mencetak detail proses ke log; `false`: hanya log utama (default `true`).
+   * @param options.headerRow - Baris header setiap sheet, `{ namaSheet: nomorBaris }`; sheet yang tidak ada di dalamnya memakai baris `1` (default kosong).
+   */
   constructor(spreadsheetIdOrTitle: string | null = null, sheet: SheetType | null = null, options: SpreadsheetManipulationOptions = {}) {
     const {
       requests = null,
@@ -125,6 +139,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Memilih sheet target berdasarkan nama/preset (Daily/Monthly/Active/All) dan meng-cache sheetId mapping.
+   * @param sheet - `Daily`, `DailyHelper`, `Monthly`, `Active`, `All`, atau satu atau beberapa nama sheet. Nama yang tidak ada dilewati.
+   * @param except - Nama sheet yang dikeluarkan dari pilihan (default `null`: tidak ada).
    */
   selectSheet(sheet: SheetType, except: SheetType | null = null): SpreadsheetManipulation {
     log(localize({ id: 'Menuju sheet', en: 'Going to sheet' }), sheet)
@@ -187,7 +203,8 @@ export class SpreadsheetManipulation {
   /**
    * Nama sheet yang benar-benar ada di spreadsheet, sisanya dilewati dan dicatat di log. Tanpa ini, request untuk sheet
    * yang tidak ada terkirim tanpa `sheetId`, yang dibaca Sheets API sebagai sheet dengan ID 0.
-   * @param isFresh - `true` kalau daftar sheet baru saja dibaca, jadi tidak perlu dibaca ulang
+   * @param names - Nama sheet yang dicek.
+   * @param isFresh - `true`: daftar sheet baru saja dibaca, jadi tidak dibaca ulang; `false`: dibaca ulang kalau ada nama yang tidak ketemu (default `false`).
    * @internal
    */
   existingSheets(names: KArray<string>, isFresh: boolean = false): KArray<string> {
@@ -230,6 +247,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengembalikan objek detail cell aktif tunggal (sheet, range, column, row, value).
+   * @param options.columnInNumber - `true`: `column` berupa nomor mulai dari 1; `false`: huruf (default `false`).
    */
   selectedItem<ColumnInNumber extends boolean = false>(options: { columnInNumber?: ColumnInNumber } = {}): SelectedItem<ColumnInNumber> {
     const { columnInNumber = false } = options,
@@ -249,6 +267,10 @@ export class SpreadsheetManipulation {
 
   /**
    * Wrapper Sheets.Spreadsheets.get dengan parameter fields dan ranges, mendukung opsi sheet filter.
+   * @param optionParams.ranges - Range yang dibaca, diproses di `sheet` (default `null`: seluruh `sheet`).
+   * @param optionParams.sheet - Sheet yang dibaca; `null` membaca semua sheet (default sheet terpilih).
+   * @param optionParams.fields - Bagian respons yang diminta: string `fields` atau rangkaian dari `fields()`. Tanpa ini dan `ranges`, semua data dimuat dan peringatan dicetak ke log (default tidak ada).
+   * @param optionParams.includeGridData - `true`: isi cell ikut dibaca; tidak berpengaruh kalau `fields` diisi (default dari Sheets API: `false`).
    */
   get(optionParams: GetOptions = {}): SheetsV4.Spreadsheet {
     const { ranges = null, sheet = this.sheet, ...rest } = optionParams,
@@ -272,6 +294,12 @@ export class SpreadsheetManipulation {
     return result
   }
 
+  /**
+   * Pasangan nomor baris `[awal, akhir]` untuk setiap baris yang tidak disembunyikan filter di sheet pertama. `awal` adalah baris pertama kelompok tersembunyi tepat sebelumnya, atau `0`. Baris tersembunyi di akhir sheet jadi pasangan terakhir.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.range - Dikirim apa adanya ke Sheets API dan tidak membatasi baris yang dibaca (default `null`).
+   * @param options.addition - Angka yang ditambahkan ke setiap nomor baris (default `0`).
+   */
   getVisibleRows(options: { sheet?: SheetType, range?: RangeType, addition?: number } = {}): [number, number][] {
     const { sheet = this.sheet, range = null, addition = 0 } = options,
       parameter: GetOptions & { range?: RangeType } = { fields: 'sheets.data.rowMetadata.hiddenByFilter', sheet }
@@ -300,6 +328,9 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengambil baris header dari sheet dengan caching global, mengembalikan KArray dengan unshift placeholder.
+   * @param options.unshiftCounts - Jumlah string kosong di depan hasil; dengan `1`, indeks sama dengan nomor kolom (default `1`).
+   * @param options.sheet - Nama satu sheet (default sheet terpilih pertama).
+   * @param options.headerRow - Nomor baris header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
    */
   headers(options: HeaderOptions = {}): KArray<string> {
     const {
@@ -331,6 +362,18 @@ export class SpreadsheetManipulation {
 
   /**
    * Resolver nama kolom ke nomor/huruf kolom berdasarkan header row, mendukung multi-kolom dan prefix.
+   * @param columnName - Satu nama header atau array nama header. Error kalau ada yang tidak ketemu.
+   * @param options.isLastHeader - `true`: kolom terakhir dengan nama itu; `false`: sesuai `headerOrder` (default `false`).
+   * @param options.isLetter - `true`: huruf kolom; `false`: nomor kolom (default `false`).
+   * @param options.unshiftCounts - Jumlah string kosong di depan baris header, dikirim ke `headers()`; selain `1`, nomor kolomnya bergeser (default `1`).
+   * @param options.withHeader - `true`: `KObject` dengan nama header dalam camel case sebagai key; `false`: kolomnya saja (default `false`).
+   * @param options.prefix - Awalan key untuk nama di `columnName`, hanya dengan `withHeader` dan tanpa `isLastHeader` (default string kosong).
+   * @param options.lastHeaderPrefix - Awalan key untuk kolom yang dicari sebagai header terakhir, hanya dengan `withHeader` (default string kosong).
+   * @param options.sheet - Nama satu sheet (default sheet terpilih pertama).
+   * @param options.headerRow - Nomor baris header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Mengambil kolom ke-n dengan nama itu (default `1`).
+   * @param options.lastHeaders - Nama header tambahan yang selalu dicari sebagai kolom terakhir dengan nama itu (default `null`: tidak ada).
+   * @param options.assignKeyWith - Diterima, tapi tidak dipakai.
    */
   column<Name extends string | string[], Options extends ColumnOptions = {}>(columnName: Name, options: Options = {} as Options): ColumnResult<Name, Options> {
     const {
@@ -375,10 +418,16 @@ export class SpreadsheetManipulation {
 
   /**
    * Nomor kolom (mulai dari 1) di sebuah sheet: string selalu nama header (bukan huruf kolom), angka dikembalikan apa adanya.
+   * @param column - Nama header atau nomor kolom.
+   * @param sheet - Nama sheet tempat header dicari.
+   * @param options.headerRow - Nomor baris header untuk nama header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header berarti kolom ke-n dengan nama itu; error kalau tidak ada (default `1`).
+   * @param options.isLastHeader - `true`: nama header berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`).
    * @internal
    */
-  columnNumber(column: SingleColumnType, sheet: string): number {
-    return isString(column) ? this.column(column.toString(), { sheet }) : column as number
+  columnNumber(column: SingleColumnType, sheet: string, options: HeaderPosition = {}): number {
+    const { headerRow, headerOrder, isLastHeader } = options
+    return isString(column) ? this.column(column.toString(), { headerRow, headerOrder, isLastHeader, sheet }) : column as number
   }
 
   /**
@@ -394,6 +443,9 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengambil jumlah maksimum baris atau kolom dari grid properties sheet dengan caching.
+   * @param type - `Column` untuk jumlah kolom atau `Row` untuk jumlah baris.
+   * @param options.isLetter - `true`: huruf kolom terakhir, hanya untuk `Column`; `false`: angka (default `false`).
+   * @param options.sheet - Nama satu sheet (default sheet terpilih pertama).
    */
   max<Type extends typeof Column | typeof Row, IsLetter extends boolean = false>(type: Type, options: { isLetter?: IsLetter, sheet?: SingleSheetType } = {}): MaxResult<Type, IsLetter> {
     const { isLetter = false, sheet = this.sheet[0] ?? '' } = options,
@@ -427,6 +479,11 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengambil satu nilai tunggal dari range menggunakan Sheets.Values.get, return undefined jika kosong.
+   * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range. Hanya cell pertama dari range pertama yang dibaca.
+   * @param options.vro - Bentuk value: `AsFormatted` (seperti yang tampil di sheet), `AsUnformatted` (value asli tanpa format), atau `AsFormula` (formulanya) (default `AsFormatted`).
+   * @param options.sheet - Nama satu sheet (default sheet terpilih pertama).
+   * @param options.majorDimension - `ROWS`: value dikelompokkan per baris; `COLUMNS`: per kolom (default dari Sheets API: `ROWS`).
+   * @param options.dateTimeRenderOption - Bentuk tanggal kalau `vro` bukan `AsFormatted`: `SERIAL_NUMBER` (angka tanggal spreadsheet) atau `FORMATTED_STRING` (teks sesuai format cell) (default dari Sheets API: `SERIAL_NUMBER`).
    */
   value(ranges: RangeType, options: ValueOptions = {}): CellValue | undefined {
     const { vro = AsFormatted, sheet = this.sheet[0], ...optionsForAPI } = options,
@@ -440,6 +497,19 @@ export class SpreadsheetManipulation {
   /**
    * Mengambil data multi-range dengan batchGet, mendukung stack Horizontal/Vertical, filter, dateFormat, withHeader, dan notFiltered.
    * Range tanpa kolom akhir (`A2:4`) selebar baris terpanjangnya, atau sampai header terakhir dengan `assignKeyWith: Header`.
+   * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param options.isAll - `true`: hasil berupa baris (array 2D); `false`: semua cell dalam satu daftar rata (default `false`).
+   * @param options.notFiltered - `true`: baris yang disembunyikan filter dibuang (default `false`).
+   * @param options.filterViewName - Dengan `notFiltered` dan `isAll`: nama filter view yang dipakai menentukan baris tersembunyi (default `null`: filter biasa).
+   * @param options.withRows - Dengan `notFiltered`, `true`: hasil jadi `{ values, rows }`, `rows` berisi `[awal, akhir]` setiap kelompok baris yang terlihat (default `false`).
+   * @param options.dateFormat - Format untuk item berupa object `Date`. Sheets API tidak mengembalikan `Date`, jadi value yang dibaca di sini tidak berubah (default string kosong: tidak diformat).
+   * @param options.stack - Dengan `isAll`. `Horizontal`: beberapa range digabung ke samping; `Vertical`: disusun ke bawah (default `Horizontal`).
+   * @param options.vro - Bentuk value: `AsFormatted` (seperti yang tampil di sheet), `AsUnformatted` (value asli tanpa format), atau `AsFormula` (formulanya) (default `AsFormatted`).
+   * @param options.fillEmpty - `true`: cell kosong diisi string kosong; `false`: dibiarkan tidak ada (default `true`).
+   * @param options.assignKeyWith - Hasil jadi `KObject` dengan key: `Sheet` (nama sheet), `Range` (notasi A1), `RangeAndSheet` (keduanya), atau `Header` (nama header dalam camel case, butuh `isAll`) (default `null`: tanpa key).
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.majorDimension - `ROWS`: value dikelompokkan per baris; `COLUMNS`: per kolom (default dari Sheets API: `ROWS`).
+   * @param options.dateTimeRenderOption - Bentuk tanggal kalau `vro` bukan `AsFormatted`: `SERIAL_NUMBER` (angka tanggal spreadsheet) atau `FORMATTED_STRING` (teks sesuai format cell) (default dari Sheets API: `SERIAL_NUMBER`).
    */
   values<T = CellValue, Options extends ValuesOption = {}>(ranges: RangeType, options: Options = {} as Options): ValuesResult<T, Options> {
     let rawRanges = lazyWrap(ranges) as SingleRange[]
@@ -482,7 +552,7 @@ export class SpreadsheetManipulation {
     }
     if (filterViewName || assignKeyWith === Header)
       columns = a1Ranges.map(range => editRange(range).column({ withLastColumn: true }) as number[])
-    /** The rows of each range */
+    /** Baris-baris setiap range */
     const blocks = initArray(spreadsheet.Values.batchGet(this.spreadsheetId, {
       ranges: a1Ranges, ...optionsForAPI,
       valueRenderOption: vro
@@ -527,7 +597,7 @@ export class SpreadsheetManipulation {
         })
         : headers.cut(columns[0][0], columns.at(-1)![1])
     }
-    /** The blocks of the ranges (with `assignKeyWith`, except `Header`), else rows with `isAll`, else cells */
+    /** Blok setiap range (dengan `assignKeyWith`, kecuali `Header`), selain itu baris kalau `isAll`, selain itu cell */
     let values: KArray<KArray<CellValue[]>> | KArray<CellValue[]> | KArray<CellValue> = blocks
     if (blocks.length && (!assignKeyWith || assignKeyWith === Header))
       if (isAll)
@@ -559,7 +629,7 @@ export class SpreadsheetManipulation {
           rows = rows.map(row => row?.length ? row : [''])
         values = rows.flat(1) as KArray<CellValue>
       }
-    /** The `[first, last]` row numbers of each group of visible rows, with `notFiltered` and `withRows` */
+    /** Nomor baris `[pertama, terakhir]` setiap kelompok baris yang terlihat, dengan `notFiltered` dan `withRows` */
     let visibleRows: Array<[number, number]> | null = null
     if (notFiltered) {
       let rangeRows = editRange(sampleRange).row({ withLastRow: true }),
@@ -686,6 +756,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menduplikasi sheet pertama yang terseleksi ke sheet baru dengan nama baru.
+   * @param newName - Nama sheet hasil salinan.
    */
   duplicateSheet(newName: string): SpreadsheetManipulation {
     if (!this.sheet.length)
@@ -701,6 +772,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengganti nama sheet yang terseleksi via updateSheetProperties request.
+   * @param newName - Nama baru untuk sheet terpilih pertama.
    */
   renameSheet(newName: string): SpreadsheetManipulation {
     if (!this.sheet.length)
@@ -722,7 +794,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Memindahkan fokus cursor aktif ke range A1N target pada sheet aktif.
-   * @param to A1Notation
+   * @param to - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range. Hanya range pertama yang dipakai.
    */
   moveFocus(to: RangeType): SpreadsheetManipulation {
     this.selectedSheet().setActiveRange(
@@ -733,6 +805,25 @@ export class SpreadsheetManipulation {
 
   /**
    * Mencari baris/kolom yang mengandung searchValues menggunakan createTextFinder pada range tertentu.
+   * @param startRowOrRow - Baris awal pencarian (`Row`), atau baris yang dicari (`Column`).
+   * @param startColumnOrColumn - Kolom yang dicari (`Row`), atau kolom awal pencarian (`Column`): nomor kolom atau nama header.
+   * @param searchValues - Teks yang dicari, atau array yang dicoba berurutan sampai ada yang ketemu. `NotEmpty`: cell terakhir yang berisi; string kosong: baris setelahnya.
+   * @param type - `Row`: mencari ke bawah sampai baris terakhir; `Column`: mencari ke kanan sampai kolom terakhir. Hasilnya tetap nomor baris.
+   * @param options.sheet - Nama satu sheet (default sheet terpilih pertama).
+   * @param options.headerRow - Nomor baris header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.defaultValue - Nilai kalau tidak ada yang ketemu atau `type` tidak valid (default `0`).
+   * @param options.matchEntire - `true`: seluruh isi cell harus sama dengan teks yang dicari; `false`: cukup mengandung (default `false`).
+   * @param options.matchCase - `true`: huruf besar dan kecil dibedakan (default `false`).
+   * @param options.regex - `true`: teks yang dicari dibaca sebagai regular expression (default `false`).
+   * @param options.includeFormula - `true`: teks formula ikut dicari (default `false`).
+   * @param options.endColumn - Kolom akhir: nomor atau nama header; dengan `Column` selalu kolom terakhir (default `null`: sama dengan kolom awal).
+   * @param options.endRow - Baris akhir untuk `Column`; dengan `Row` tidak dipakai (default `null`: sama dengan baris awal).
+   * @param options.untilLastRow - Selalu `true` dengan `Row`. Dengan `Column`, `true` memperluas pencarian sampai baris terakhir (default `false`).
+   * @param options.untilLastColumn - Dengan `Column`, `true`: range tanpa kolom akhir. Dengan `Row`, `true` menghasilkan error (default `false`).
+   * @param options.isLastHeader - `true`: nama header berarti kolom terakhir dengan nama itu (default `false`).
+   * @param options.rowCount - Jumlah baris untuk `Column`, menggantikan `endRow`; dengan `Row` tidak dipakai (default `null`).
+   * @param options.columnCount - Jumlah kolom untuk `Row` kalau `endColumn` tidak diisi; dengan `Column` tidak dipakai (default `null`).
+   * @param options.headerOrder - Nama header berarti kolom ke-n dengan nama itu (default `1`).
    */
   search(startRowOrRow: number | string, startColumnOrColumn: string | number, searchValues: string | string[], type: typeof Column | typeof Row, options: { defaultValue?: number } & RangeOptions & FindOptions & { sheet?: string } = {}): number {
     const {
@@ -786,6 +877,10 @@ export class SpreadsheetManipulation {
     return result ?? defaultValue
   }
 
+  /**
+   * Mengantrekan tahun di baris 1 dan bulan di baris 2, di kolom terakhir setiap sheet terpilih.
+   * @param date - Tanggal dari `initDate()`.
+   */
   updateDate(date: KDate): SpreadsheetManipulation {
     return this
       .setValues([1, 0], date.year)
@@ -828,6 +923,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Langsung memindahkan sheet terpilih ke sebelum sheet tertentu, sesuai urutan pilihan.
+   * @param sheet - Nama sheet tujuan. Kalau tidak ada, tidak ada yang dipindahkan.
    */
   placeSheetBefore(sheet: string | number): SpreadsheetManipulation {
     const [target] = this.processSheet([sheet.toString()], null),
@@ -856,6 +952,9 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengatur perataan horizontal (horizontalAlignment) pada range via repeatCell request ke seluruh sheet target.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param alignment - `Left`, `Center`, atau `Right`.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
    * @return SpreadsheetManipulation
    */
   alignHorizontal(range: RangeType, alignment: HorizontalAlignment, options: { sheet?: SheetType } = {}) {
@@ -878,7 +977,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Menambahkan request mergeCells pada range yang diproses ke seluruh sheet target.
-   * @param type MergeType
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param type - `MergeAll`: jadi satu cell; `MergeVertically`: digabung per kolom; `MergeHorizontally`: digabung per baris (default `MergeAll`).
    */
   merge(range: RangeType, type: typeof MergeAll | typeof MergeVertically | typeof MergeHorizontally = MergeAll): SpreadsheetManipulation {
     return this.addRequests(
@@ -892,7 +992,8 @@ export class SpreadsheetManipulation {
   }
 
   /**
-   * Menambahkan request mergeCells pada range yang diproses ke seluruh sheet target.
+   * Menambahkan request unmergeCells pada range yang diproses ke seluruh sheet target.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
    */
   unmerge(range: RangeType): SpreadsheetManipulation {
     return this.addRequests(
@@ -906,6 +1007,10 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengatur warna teks foreground pada range, mendukung input hex string atau objek RGB.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param color - Warna hex, atau object `{ red, green, blue, alpha }` dengan nilai 0 sampai 1. Object kosong menghapus warnanya.
+   * @param type - `Text` untuk warna teks atau `Background` untuk warna latar.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
    */
   setColor(range: RangeType, color: string | SheetsV4.Color, type: typeof Text | typeof Background, options: { sheet?: SheetType } = {}): SpreadsheetManipulation {
     if (notSameWith(type, Text, Background)) {
@@ -956,12 +1061,18 @@ export class SpreadsheetManipulation {
     )
   }
 
+  /**
+   * Mengantrekan aturan conditional formatting untuk setiap range.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param type - `BooleanRule` (format kalau kondisi terpenuhi) atau `GradientRule` (gradasi warna).
+   * @param rule - Object aturan Sheets API yang sesuai dengan `type`.
+   */
   addConditionalFormatting(range: RangeType, type: typeof BooleanRule | typeof GradientRule, rule: SheetsV4.BooleanRule | SheetsV4.GradientRule) {
     return this.addRequests(
       this.processRange(range).map(range => ({
         addConditionalFormatRule: {
           rule: {
-            // The API takes one GridRange in place of the list
+            // API menerima satu GridRange, bukan daftar
             ranges: this.toGridRange(range.split('!')[0], range) as GridRange[],
             [type]: rule
           }
@@ -972,13 +1083,18 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengubah lebar pixel kolom tertentu via updateDimensionProperties request. Kolom berupa string adalah nama header.
+   * @param columns - Nomor kolom mulai dari 1 atau nama header, satu atau array.
+   * @param sizeInPixel - Lebar kolom dalam piksel.
+   * @param options.headerRow - Nomor baris header untuk nama header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header berarti kolom ke-n dengan nama itu; error kalau tidak ada (default `1`).
+   * @param options.isLastHeader - `true`: nama header berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`).
    */
-  resize(columns: ColumnType, sizeInPixel: number): SpreadsheetManipulation {
+  resize(columns: ColumnType, sizeInPixel: number, options: HeaderPosition = {}): SpreadsheetManipulation {
     const toProcessedColumns = (initArray(columns) as KArray<SingleColumnType>).unique()
 
     return this.addRequests(
       this.sheet.flatMap((sheet: string) => toProcessedColumns.map(nameOrNumber => {
-        const column = this.columnNumber(nameOrNumber, sheet)
+        const column = this.columnNumber(nameOrNumber, sheet, options)
         return {
           updateDimensionProperties: {
             range: {
@@ -999,6 +1115,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menambahkan request autoFill pada range untuk mengisi pola data secara otomatis.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range. Data yang sudah ada di dalamnya jadi pola.
    */
   autoFill(range: RangeType): SpreadsheetManipulation {
     return this.addRequests(this.sheet.map(sheet => ({
@@ -1011,6 +1128,15 @@ export class SpreadsheetManipulation {
 
   /**
    * Replikasi Find & Replace (Ctrl+H) via findReplace request, mendukung regex, matchCase, matchEntire.
+   * @param options.find - Teks yang dicari. Kalau kosong, tidak ada yang diantrekan (default string kosong).
+   * @param options.replace - Teks penggantinya (default string kosong).
+   * @param options.range - Range tempat mencari (default `null`: seluruh `sheet`).
+   * @param options.matchEntire - `true`: seluruh isi cell harus sama dengan teks yang dicari; `false`: cukup mengandung (default `false`).
+   * @param options.matchCase - `true`: huruf besar dan kecil dibedakan (default `false`).
+   * @param options.regex - `true`: teks yang dicari dibaca sebagai regular expression (default `false`).
+   * @param options.includeFormula - `true`: teks formula ikut dicari (default `false`).
+   * @param options.sheet - Sheet tempat mencari; `All` tanpa `range` berarti semua sheet (default sheet terpilih).
+   * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
    */
   replace(options: { find?: string, replace?: string, range?: RangeType, sheet?: SheetType, except?: SheetType } & FindOptions = {}): SpreadsheetManipulation {
     const {
@@ -1061,6 +1187,12 @@ export class SpreadsheetManipulation {
   /**
    * Menghapus sheet, proteksi, filter, baris, atau kolom berdasarkan tipe dengan opsi include/except.
    * Sheet, baris, dan kolom langsung dihapus tanpa menunggu `run()`.
+   * @param type - `Sheet`, `Row`, `Column`, `Protection`, atau `Filter`.
+   * @param options.include - Hanya sheet ini yang diproses; pilihan sheet di object ini ikut berubah (default `null`: semua sheet terpilih).
+   * @param options.except - Sheet yang dilewati; pilihan sheet di object ini ikut berubah (default `null`: tidak ada).
+   * @param options.number - Untuk `Row` dan `Column`, wajib: satu nomor mulai dari 1, atau `[pertama, terakhir]` (default `null`).
+   * @param options.key - Untuk `Protection`: hanya proteksi dengan deskripsi ini (default `null`: semua proteksi).
+   * @param options.range - Untuk `Protection`: range yang dikirim saat membaca proteksi (default `null`: seluruh sheet).
    */
   delete(type: typeof Row | typeof Column | typeof Sheet | typeof Protection | typeof Filter, options: DeleteOptions = {}): SpreadsheetManipulation {
     const { include = null, except = null, number = null, key = null, range = null } = options,
@@ -1111,7 +1243,7 @@ export class SpreadsheetManipulation {
             })
         )
         break
-      // @ts-expect-error: falls through to default
+      // @ts-expect-error: sengaja lanjut ke default
       case Filter:
         this.addRequests(
           sheet.map(sheet => ({
@@ -1150,6 +1282,11 @@ export class SpreadsheetManipulation {
    *
    * Catatan: kalau `range` memakai nama header, pastikan semua sheet terpilih punya header itu. Sheet yang tidak punya
    * dilewati sebagai sumber, dan kalau sumbernya tersisa 1, `targetRange` di sheet itu terisi data dari sheet lain.
+   * @param range - Range sumber. Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param options.pasteType - Yang ditempel: `PasteNormal` (semuanya), `PasteValues`, `PasteFormula`, `PasteFormat`, `PasteDataValidation`, `PasteConditionalFormatting`, atau `PasteNoBorders` (default `PasteNormal`).
+   * @param options.targetRange - Range tujuan (default `null`: sama dengan `range`).
+   * @param options.sourceSheet - Sheet asal (default sheet terpilih pertama, atau semua sheet terpilih kalau `targetRange` diisi).
+   * @param options.targetSheet - Sheet tujuan (default sheet terpilih selain `sourceSheet`, atau semua sheet terpilih kalau `targetRange` diisi tanpa `sourceSheet`).
    */
   copyPaste(range: RangeType, options: CopyPasteOptions = {}): SpreadsheetManipulation {
     const {
@@ -1186,6 +1323,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengatur format tanggal pada range via repeatCell numberFormat request ke seluruh sheetId target.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param format - Pola tanggal Sheets, misalnya `dd/mm/yyyy`.
    */
   formatDate(range: RangeType, format: string): SpreadsheetManipulation {
     const add = (sheet: string) => ({
@@ -1208,8 +1347,16 @@ export class SpreadsheetManipulation {
   /**
    * Menyembunyikan atau menampilkan sheet/baris/kolom via updateSheetProperties atau updateDimensionProperties.
    * Kolom berupa string adalah nama header, dicari di setiap sheet.
+   * @param type - `Sheet`, `Row`, atau `Column`.
+   * @param view - `true` menampilkan, `false` menyembunyikan.
+   * @param options.columnOrRow - Baris atau kolom pertama, mulai dari 1, atau nama header untuk kolom; wajib untuk `Row` dan `Column` (default `null`).
+   * @param options.count - Jumlah baris atau kolom (default `1`).
+   * @param options.except - Untuk `Sheet`: nama sheet yang tidak diubah (default `null`: tidak ada).
+   * @param options.headerRow - Nomor baris header untuk nama header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header berarti kolom ke-n dengan nama itu; error kalau tidak ada (default `1`).
+   * @param options.isLastHeader - `true`: nama header berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`).
    */
-  toggleView(type: typeof Sheet | typeof Row | typeof Column, view: boolean, options: { columnOrRow?: number | string, count?: number, except?: SheetType } = {}): SpreadsheetManipulation {
+  toggleView(type: typeof Sheet | typeof Row | typeof Column, view: boolean, options: { columnOrRow?: number | string, count?: number, except?: SheetType } & HeaderPosition = {}): SpreadsheetManipulation {
     const { columnOrRow = null, count = 1, except = null } = options
     if (!this.sheet)
       return this
@@ -1231,7 +1378,7 @@ export class SpreadsheetManipulation {
       return this.addRequests(this.sheet.filter(sheet => !excluded.includes(sheet)).map(add))
     } else {
       const add = (sheet: string) => {
-        const startIndex = (type === Column ? this.columnNumber(columnOrRow as SingleColumnType, sheet) : columnOrRow as number) - 1
+        const startIndex = (type === Column ? this.columnNumber(columnOrRow as SingleColumnType, sheet, options) : columnOrRow as number) - 1
         return {
           updateDimensionProperties: {
             range: {
@@ -1254,8 +1401,15 @@ export class SpreadsheetManipulation {
   /**
    * Langsung menyisipkan baris atau kolom baru setelah posisi tertentu dengan opsi inherit format.
    * Angka mulai dari 1, string adalah nama header (hanya untuk kolom).
+   * @param columnOrRow - Nomor baris atau kolom mulai dari 1, atau nama header untuk kolom. Yang baru disisipkan setelahnya.
+   * @param type - `Column` untuk kolom atau `Row` untuk baris.
+   * @param options.count - Jumlah baris atau kolom baru (default `1`).
+   * @param options.inherit - `true`: format mengikuti baris atau kolom sebelumnya; `false`: mengikuti yang sesudahnya (default `true`).
+   * @param options.headerRow - Nomor baris header untuk nama header (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header berarti kolom ke-n dengan nama itu; error kalau tidak ada (default `1`).
+   * @param options.isLastHeader - `true`: nama header berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`).
    */
-  insertAfter(columnOrRow: number | string, type: typeof Column | typeof Row, options: { count?: number, inherit?: boolean } = {}): SpreadsheetManipulation {
+  insertAfter(columnOrRow: number | string, type: typeof Column | typeof Row, options: { count?: number, inherit?: boolean } & HeaderPosition = {}): SpreadsheetManipulation {
     if (notSameWith(type, Column, Row))
       throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (isString(columnOrRow) && type === Row)
@@ -1263,7 +1417,7 @@ export class SpreadsheetManipulation {
 
     const { count = 1, inherit = true } = options,
       add = (sheet: string) => {
-        const startIndex = this.columnNumber(columnOrRow, sheet)
+        const startIndex = this.columnNumber(columnOrRow, sheet, options)
         return {
           insertDimension: {
             range: {
@@ -1286,8 +1440,18 @@ export class SpreadsheetManipulation {
 
   /**
    * Langsung memindahkan baris atau kolom ke posisi `to`. Angka adalah indeks mulai dari 0, string adalah nama header (hanya untuk kolom).
+   * @param columnOrRow - Baris atau kolom pertama yang dipindahkan: indeks mulai dari 0, atau nama header untuk kolom.
+   * @param type - `Column` untuk kolom atau `Row` untuk baris.
+   * @param to - Posisi tujuan, dihitung sebelum pemindahan: indeks mulai dari 0, atau nama header (ditaruh sebelum kolom itu).
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.count - Jumlah baris atau kolom yang dipindahkan (default `1`).
+   * @param options.headerRow - Nomor baris header untuk nama header di `columnOrRow` dan `to` (default baris header sheet itu dari opsi `headerRow` atau `setHeaderRow()`, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header di `columnOrRow` berarti kolom ke-n dengan nama itu; error kalau tidak ada (default `1`).
+   * @param options.isLastHeader - `true`: nama header di `columnOrRow` berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `false`).
+   * @param options.toHeaderOrder - Sama dengan `headerOrder`, untuk nama header di `to` (default `1`).
+   * @param options.isToLastHeader - Sama dengan `isLastHeader`, untuk nama header di `to` (default `false`).
    */
-  move(columnOrRow: number | string, type: typeof Column | typeof Row, to: number | string, options: { sheet?: SheetType, count?: number } = {}) {
+  move(columnOrRow: number | string, type: typeof Column | typeof Row, to: number | string, options: { sheet?: SheetType, count?: number, toHeaderOrder?: number, isToLastHeader?: boolean } & HeaderPosition = {}) {
     if (notSameWith(type, Column, Row))
       throw Error(localize({ id: `Tipe ${type} tidak valid`, en: `The type ${type} is not valid` }))
     if (type === Row)
@@ -1295,11 +1459,11 @@ export class SpreadsheetManipulation {
         if (isString(row))
           throw Error(localize({ id: `Baris ${row} tidak valid`, en: `The row ${row} is not valid` }))
 
-    const { sheet = this.sheet, count = 1 } = options,
-      /** A header name becomes its zero-based index in the sheet; a number already is one */
-      indexOf = (position: number | string, sheet: string) => isString(position) ? this.columnNumber(position, sheet) - 1 : position,
+    const { sheet = this.sheet, count = 1, headerRow, headerOrder, isLastHeader, toHeaderOrder, isToLastHeader } = options,
+      /** Nama header jadi indeksnya di sheet itu, mulai dari 0; angka memang sudah berupa indeks */
+      indexOf = (position: number | string, sheet: string, header: HeaderPosition) => isString(position) ? this.columnNumber(position, sheet, header) - 1 : position,
       requests = this.processSheet(sheet, null).map(sheet => {
-        const startIndex = indexOf(columnOrRow, sheet)
+        const startIndex = indexOf(columnOrRow, sheet, { headerRow, headerOrder, isLastHeader })
         return {
           moveDimension: {
             source: {
@@ -1308,7 +1472,7 @@ export class SpreadsheetManipulation {
               startIndex,
               endIndex: startIndex + count
             },
-            destinationIndex: indexOf(to, sheet)
+            destinationIndex: indexOf(to, sheet, { headerRow, headerOrder: toHeaderOrder, isLastHeader: isToLastHeader })
           }
         }
       })
@@ -1323,6 +1487,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Langsung menyisipkan cell baru pada range dengan shiftDimension Column atau Row.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param type - `Column`: cell lama bergeser ke kanan; `Row`: bergeser ke bawah.
    */
   insertCell(range: RangeType, type: typeof Column | typeof Row): SpreadsheetManipulation {
     if (!type)
@@ -1345,8 +1511,15 @@ export class SpreadsheetManipulation {
 
   /**
    * Menerapkan basic filter pada range berdasarkan kolom dan kriteria tertentu.
+   * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param column - Kolom yang difilter: nomor mulai dari 1 atau nama header, satu atau array.
+   * @param criteria - Object `FilterCriteria` Sheets API, dipakai untuk semua kolom itu.
+   * @param options.resetFilter - `true`: filter lama di sheet itu dihapus dulu; `false`: tidak (default `true`).
+   * @param options.headerRow - Nomor baris header untuk `column` (default `headerRow` di opsi `ranges`, kalau tidak ada baris header sheet itu, kalau tidak ada `1`).
+   * @param options.headerOrder - Nama header di `column` berarti kolom ke-n dengan nama itu; `headerOrder` di opsi `ranges` hanya untuk range-nya (default `1`).
+   * @param options.isLastHeader - `true`: nama header di `column` berarti kolom terakhir dengan nama itu, `headerOrder` tidak dipakai (default `isLastHeader` di opsi `ranges`, kalau tidak ada `false`).
    */
-  filter(ranges: RangeType, column: ColumnType, criteria: SheetsV4.FilterCriteria, options: { resetFilter?: boolean } = {}): SpreadsheetManipulation {
+  filter(ranges: RangeType, column: ColumnType, criteria: SheetsV4.FilterCriteria, options: { resetFilter?: boolean } & HeaderPosition = {}): SpreadsheetManipulation {
     const rangeOptions: { headerRow?: number, isLastHeader?: boolean } = {}
     if (typeof ranges !== 'string') {
       const lastItem = (ranges as SingleRange[]).at(-1),
@@ -1360,7 +1533,9 @@ export class SpreadsheetManipulation {
     const processedRanges = this.processRange(ranges),
       columnObject = this.sheet.mapToObject(sheet => ({
         [keysOf(this.sheetId)[sheet]!]: isTypeOf('string', column) ? this.column(column as string | string[], {
-          ...rangeOptions,
+          headerRow: options.headerRow ?? rangeOptions.headerRow,
+          headerOrder: options.headerOrder,
+          isLastHeader: options.isLastHeader ?? rangeOptions.isLastHeader,
           sheet
         }) : column as number | number[]
       })) as unknown as KObject<number | number[]>
@@ -1394,6 +1569,11 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengunci range/sheet dengan proteksi, mendukung editors, description, unprotectedRange, dan auto-delete proteksi lama.
+   * @param options.description - Deskripsi proteksi (default string kosong: tanpa deskripsi).
+   * @param options.editors - Email yang boleh mengedit, satu atau array (default email user yang aktif).
+   * @param options.deleteOldProtection - `true`: proteksi lama di dalam range itu, atau proteksi seluruh sheet, dihapus dulu; `false`: dibiarkan (default `true`).
+   * @param options.range - Range yang dikunci (default `null`: seluruh sheet terpilih).
+   * @param options.unprotectedRange - Range yang tetap bisa diedit; hanya dipakai tanpa `range` (default `null`: tidak ada).
    */
   protect(options: { description?: string, editors?: string | string[], deleteOldProtection?: boolean, range?: RangeType, unprotectedRange?: RangeType } = {}): SpreadsheetManipulation {
     const {
@@ -1420,7 +1600,7 @@ export class SpreadsheetManipulation {
       sheets = this.deleteProtections
     }
 
-    /** Sheet name -> its unprotected ranges, only when whole sheets are protected */
+    /** Nama sheet -> range yang tetap bisa diedit, hanya kalau seluruh sheet dikunci */
     const unprotectedRanges = !ranges && unprotectedA1
       ? parse<GridRange[]>(
         this.sheet.map(sheet => ({
@@ -1429,7 +1609,7 @@ export class SpreadsheetManipulation {
       )
       : null
 
-    /** @param range - An A1 notation with its sheet, or a sheet name */
+    /** @param range - Notasi A1 lengkap dengan sheet-nya, atau nama sheet */
     const protect = (range: string) => {
       const gridRange = gridRanges[range]
       if (deleteOldProtection) {
@@ -1536,6 +1716,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Untuk sementara masih langsung run.
+   * @param otherSpreadsheetName - Nama lengkap spreadsheet sumber di Drive.
+   * @param options.asViewer - `true`: semua orang jadi `reader`; `false`: role sama dengan di spreadsheet sumber (default `false`).
    */
   copyEditorFrom(otherSpreadsheetName: string, options: { asViewer?: boolean } = {}) {
     const { asViewer = false } = options
@@ -1544,6 +1726,11 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengosongkan nilai pada range menggunakan batchClear via addEmptyValueRequests.
+   * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
+   * @param options.includeInvalid - `true`: range yang headernya tidak ada tetap disertakan sebagai `<sheet>!#SKIP#`; `false`: range itu dibuang (default `false`).
+   * @param options.withoutSheet - `true`: range tanpa nama sheet; `false`: diawali nama sheet (default `false`).
    */
   empty(ranges: RangeType, options: ProcessRangeOptions = {}): SpreadsheetManipulation {
     return this.addEmptyValueRequests(this.processRange(ranges, options))
@@ -1552,6 +1739,13 @@ export class SpreadsheetManipulation {
   /**
    * Menulis satu nilai ke satu atau banyak range, mendukung function callback untuk dynamic values, dan mendukung multi-range dengan distribusi values otomatis.
    * Range terbuka diisi sampai baris terakhir (`A2:C`) atau kolom terakhir (`A2:4`) yang ada isinya di sheet itu.
+   * @param ranges - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range.
+   * @param values - Satu value untuk semua cell, array untuk satu baris (atau satu item per range), array 2D, atau function `(sheet, hurufKolom, baris)` yang mengembalikan salah satunya.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
+   * @param options.includeInvalid - `true`: range yang headernya tidak ada tetap disertakan sebagai `<sheet>!#SKIP#`; `false`: range itu dibuang (default `false`).
+   * @param options.withoutSheet - `true`: range tanpa nama sheet; `false`: diawali nama sheet (default `false`).
+   * @param options.isRaw - Diterima, tapi belum berefek: pakai `inputAsRaw()` (default `false`).
    */
   setValues(ranges: RangeType, values: ValuesInput, options: ProcessRangeOptions & { isRaw?: boolean } = {}): SpreadsheetManipulation {
     const isValuesArray: boolean = Array.isArray(values),
@@ -1560,7 +1754,7 @@ export class SpreadsheetManipulation {
       { isRaw = false, ...rest } = options
     if (isRangesAnArray && isTypeOf('string', ...ranges as SingleRange[]) && isValues2d && (ranges as SingleRange[]).length !== (values as CellInput[]).length)
       throw Error(localize({ id: 'Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.', en: 'The number of values and ranges given as parameters is not the same.' }))
-    /** A cell, a row, a 2D array or a list of 2D arrays, with each `DSFormula` built */
+    /** Satu cell, satu baris, array 2D, atau daftar array 2D, dengan setiap `DSFormula` sudah di-build */
     const payloadParse = <Input extends ValuesInput>(value: Input): Input => {
       switch (true) {
         case value instanceof DSFormula:
@@ -1608,6 +1802,17 @@ export class SpreadsheetManipulation {
     return this
   }
 
+  /**
+   * Langsung menambahkan baris setelah tabel di sebuah range, tanpa menunggu `run()`.
+   * @param range - Range tabelnya: notasi A1 atau `[baris, kolom, opsi]`. Kalau ada beberapa sheet, hanya yang pertama.
+   * @param values - Array 2D berisi baris yang ditambahkan.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
+   * @param options.includeInvalid - `true`: range yang headernya tidak ada tetap disertakan sebagai `<sheet>!#SKIP#`; `false`: range itu dibuang (default `false`).
+   * @param options.withoutSheet - `true`: range tanpa nama sheet; `false`: diawali nama sheet (default `false`).
+   * @param options.isRaw - `true`: value disimpan apa adanya; `false`: diproses seperti diketik user (default `false`).
+   * @param options.overwrite - `true`: menimpa cell setelah tabel; `false`: menyisipkan baris baru (default `false`).
+   */
   append(range: SingleRange, values: CellInput[][], options: ProcessRangeOptions & { isRaw?: boolean, overwrite?: boolean } = {}): SpreadsheetManipulation | void {
     const { isRaw = false, overwrite = false, ...restOptions } = options,
       [target] = this.processRange(range, restOptions)
@@ -1621,6 +1826,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menandai flag untuk auto-grant IMPORTRANGE permission pada saat run dieksekusi.
+   * @param range - Range berisi ID spreadsheet sumber (default `null`: dicari dari semua formula `IMPORTRANGE`).
    */
   grant(range: RangeType | null = null): SpreadsheetManipulation {
     this.customRequests.grant = range ? this.processRange(range) : null
@@ -1637,6 +1843,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengeksekusi seluruh queued requests (clear, values update, batchUpdate) secara berurutan dan mengembalikan responses.
+   * @param params - Argumen tambahan yang diteruskan ke `afterRun`.
    */
   run(...params: unknown[]): SheetsV4.Response[] {
     this.deleteInvalidRequest()
@@ -1748,6 +1955,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengeksekusi seluruh structural requests via Sheets.Spreadsheets.batchUpdate dalam batch.
+   * @param params - Argumen tambahan yang diteruskan ke `afterRun`.
    * @internal
    */
   processRequest(...params: unknown[]) {
@@ -1765,6 +1973,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menambahkan satu atau banyak request object ke antrian requests setelah di-flat.
+   * @param array - Satu atau beberapa object `Request` Sheets API, boleh dalam array.
    */
   addRequests(...array: Array<SheetsV4.Request | SheetsV4.Request[]>): SpreadsheetManipulation {
     const flattened = array.lazyFlat() as SheetsV4.Request[]
@@ -1775,6 +1984,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menambahkan satu atau banyak value update object ke antrian valueRequests.
+   * @param array - Satu atau beberapa object `{ range, values }`, boleh dalam array.
    * @internal
    */
   addValueRequests(...array: Array<ValueUpdate | ValueUpdate[]>): SpreadsheetManipulation {
@@ -1786,6 +1996,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Menambahkan range string ke antrian emptyValueRequests untuk batchClear.
+   * @param array - Satu atau beberapa notasi A1 lengkap dengan nama sheet, boleh dalam array.
    * @internal
    */
   addEmptyValueRequests(...array: Array<string | string[]>): SpreadsheetManipulation {
@@ -1809,6 +2020,9 @@ export class SpreadsheetManipulation {
   }
 
   /**
+   * Mengubah input sheet jadi `KArray` nama sheet yang benar-benar ada.
+   * @param sheet - Satu nama (beberapa nama dipisah `, `) atau array nama.
+   * @param except - Nama sheet yang dikeluarkan; `null`: tidak ada.
    * @internal
    */
   processSheet(sheet: SheetType, except: SheetType | null): KArray<string> {
@@ -1825,6 +2039,11 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengonversi RawRange input (array/string/object) menjadi array A1N string lengkap dengan sheet prefix.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range. Object `GridRange` disalin untuk setiap sheet.
+   * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
+   * @param options.except - Nama sheet yang dilewati (default `null`: tidak ada).
+   * @param options.includeInvalid - `true`: range yang headernya tidak ada tetap disertakan sebagai `<sheet>!#SKIP#`; `false`: range itu dibuang (default `false`).
+   * @param options.withoutSheet - `true`: range tanpa nama sheet; `false`: diawali nama sheet (default `false`).
    * @internal
    */
   processRange<Input extends RangeType | GridRange | GridRange[]>(range: Input, options: ProcessRangeOptions = {}): ProcessedRange<Input> {
@@ -2000,6 +2219,7 @@ export class SpreadsheetManipulation {
 
   /**
    * Validator helper yang mengecek apakah input ranges berformat array multi-range.
+   * @param ranges - Input range yang dicek.
    * @internal
    */
   isRangesAnArray(ranges: RangeType): boolean {
@@ -2008,6 +2228,8 @@ export class SpreadsheetManipulation {
 
   /**
    * Mengonversi sheet name + range menjadi objek GridRange menggunakan editRange().toGrid().
+   * @param sheet - Nama atau ID sheet.
+   * @param range - Range: notasi A1 (`'A1:C5'`), `[baris, kolom, opsi]` (kolom berupa string adalah nama header, opsinya lihat `RangeOptions`), atau array berisi beberapa range. Hanya range pertama yang dipakai.
    */
   toGridRange(sheet: SingleSheetType, range: RangeType): GridRange {
     let sheetName = (isString(sheet) ? sheet : this.sheetId.keyOf(sheet)) as KString,
@@ -2021,12 +2243,23 @@ export class SpreadsheetManipulation {
 
   /**
    * Menyimpan nomor header row untuk sheet pertama yang terseleksi ke cache.
+   * @param headerRow - Nomor baris header, mulai dari 1.
    */
   setHeaderRow(headerRow: number): SpreadsheetManipulation {
     this.sheet.iterate(sheet => keysOf(this.headerRow)[sheet] = headerRow)
     return this
   }
 
+  /**
+   * Langsung mengirim request ke Sheets API, tanpa antrean.
+   * @param options.requests - Object `Request` Sheets API yang dikirim. Error kalau kosong (default `[]`).
+   * @param options.attempts - Jumlah percobaan maksimum; tidak dipakai dengan `withoutRetry` (default `3`).
+   * @param options.withoutRetry - `true`: hanya mencoba sekali (default opsi `withoutRetry` di `createRequest()`).
+   * @param options.spreadsheetId - Hanya ikut terkirim di body request, tidak mengganti spreadsheet tujuan.
+   * @param options.includeSpreadsheetInResponse - `true`: respons memuat data spreadsheet setelah diubah (default dari Sheets API: `false`).
+   * @param options.responseRanges - Range yang dimuat di respons, hanya dengan `includeSpreadsheetInResponse` (default: semua).
+   * @param options.responseIncludeGridData - `true`: isi cell ikut di respons, hanya dengan `includeSpreadsheetInResponse` (default dari Sheets API: `false`).
+   */
   batchUpdate(options: { requests?: SheetsV4.Request[], spreadsheetId?: string | null, attempts?: number, withoutRetry?: boolean } & SheetsV4.BatchUpdateSpreadsheetRequest = {}): SheetsV4.BatchUpdateSpreadsheetResponse | null {
     const { requests = [], attempts = 3, withoutRetry = this.withoutRetry, ...optionsForAPI } = options
     if (this.withLog)
@@ -2042,13 +2275,28 @@ export class SpreadsheetManipulation {
 
 /**
  * Membuat instans class SpreadsheetManipulation
+ * @param spreadsheetIdOrTitle - ID spreadsheet, atau nama lengkap filenya di Drive kalau mengandung spasi (default `null`: spreadsheet yang aktif).
+ * @param sheet - Sheet yang dipilih, sama seperti di `selectSheet()` (default `null`: belum ada sheet yang dipilih).
+ * @param options.requests - Request Sheets API yang sudah ada di antrean `run()` (default `null`: antrean kosong).
+ * @param options.valueRequests - Update value `{ range, values }` yang sudah ada di antrean `run()` (default `null`: antrean kosong).
+ * @param options.customRequests - Pekerjaan tambahan untuk `run()`; hanya key `grant` yang dikenal, lihat `grant()` (default `null`: tidak ada).
+ * @param options.except - Nama sheet yang dikeluarkan dari pilihan (default `null`: tidak ada).
+ * @param options.batch - Jumlah maksimum request, update value, atau range yang dikosongkan dalam satu panggilan API (default `1000`).
+ * @param options.withoutRetry - `true`: `batchUpdate()` hanya mencoba sekali; `false`: sampai 3 kali (default `false`).
+ * @param options.afterRun - Function yang dipanggil `run()` setiap selesai satu batch request, dengan jumlah request yang tersisa lalu argumen `run()` (default `null`: tidak ada).
+ * @param options.withLog - `true`: mencetak detail proses ke log; `false`: hanya log utama (default `true`).
+ * @param options.headerRow - Baris header setiap sheet, `{ namaSheet: nomorBaris }`; sheet yang tidak ada di dalamnya memakai baris `1` (default kosong).
  */
 export function createRequest(spreadsheetIdOrTitle: string | null = null, sheet: SheetType | null = null, options: SpreadsheetManipulationOptions = {}): SpreadsheetManipulation {
   return new SpreadsheetManipulation(spreadsheetIdOrTitle, sheet, options)
 }
 
-/** Helper */
+/** Fungsi bantu */
 
+/**
+ * Mengecek apakah sebuah `GridRange` mencakup seluruh sheet (tidak punya batas baris maupun kolom).
+ * @param gridRange - Object `GridRange` yang dicek.
+ */
 export function isSheetProtection(gridRange: SheetsV4.GridRange) {
   const keys = ['startRowIndex', 'startColumnIndex', 'endRowIndex', 'endColumnIndex']
   return keys.every(key => !(key in gridRange))

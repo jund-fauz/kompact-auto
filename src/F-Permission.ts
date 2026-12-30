@@ -2,6 +2,12 @@ import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
 import { localize } from '@jund-fauz/j-kompact'
 import { retryValue } from './GAS-Functionality.ts'
 
+/**
+ * Menyalin izin akses sebuah file Drive ke file lain, kecuali pemiliknya, tanpa email notifikasi.
+ * @param spreadsheetSourceId - ID file yang izinnya disalin.
+ * @param spreadsheetTargetId - ID file yang menerima izin.
+ * @param asViewer - `true`: semua orang jadi `reader`; `false`: role sama dengan di file sumber (default `false`).
+ */
 export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: string, asViewer: boolean = false) {
   if (!spreadsheetSourceId || !spreadsheetTargetId)
     throw Error(localize({ id: `⚠️ copyRoles dibatalkan: sourceId="${spreadsheetSourceId}", targetId="${spreadsheetTargetId}"`, en: `⚠️ copyRoles cancelled: sourceId="${spreadsheetSourceId}", targetId="${spreadsheetTargetId}"` }))
@@ -10,7 +16,7 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
     boundary = `batch_api_boundary_${new Date().getTime()}`
   let payload = ''
 
-  // Get existing permissions on target to avoid duplicates
+  // Ambil izin yang sudah ada di target supaya tidak dobel
   const existingPermissions: DriveV3.Permission[] = retryValue(() => Drive!.Permissions!.list(spreadsheetTargetId, {
     fields: 'permissions(emailAddress)',
     supportsAllDrives: true
@@ -24,7 +30,7 @@ export function syncRoles(spreadsheetSourceId: string, spreadsheetTargetId: stri
     if (permission.role === 'owner') return
     const key = (permission.emailAddress || permission.type)!.toLowerCase()
     const existingRole = existingMap.get(key)
-    // Skip if permission already exists on target
+    // Lewati kalau izinnya sudah ada di target
     if (existingRole) {
       Logger.log(localize({ id: `⏭️ Skip (Akses sudah memadai): ${key} [${existingRole}]`, en: `⏭️ Skip (access is already enough): ${key} [${existingRole}]` }))
       return

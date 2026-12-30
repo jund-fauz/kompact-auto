@@ -2,8 +2,8 @@ import { KString as BaseKString } from '@jund-fauz/j-kompact'
 import { getFileIdByName } from './F-Drive.ts'
 
 /**
- * `KString` of j-kompact with a Google Drive method.
- * In the Apps Script build, this class takes the name `KString` and j-kompact's one is renamed.
+ * `KString` dari j-kompact, ditambah method Google Drive.
+ * Di hasil build Apps Script, class ini memakai nama `KString` dan punya j-kompact diganti nama.
  */
 export class KString<T extends string = string> extends BaseKString<T> {
   searchFile(): string | null {
@@ -11,6 +11,10 @@ export class KString<T extends string = string> extends BaseKString<T> {
   }
 }
 
+/**
+ * Membuat `KString`.
+ * @param value - Nilai yang diubah jadi teks.
+ */
 export function initString(value: string | number | boolean | Date | String): KString {
   return new KString(value)
 }

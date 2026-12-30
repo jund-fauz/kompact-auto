@@ -8,10 +8,17 @@ export class Storage {
   storage: GoogleAppsScript.Properties.Properties
   localData?: KObject<JsonSerializable>
 
+  /**
+   * @param storage - Store dari `PropertiesService`.
+   */
   constructor(storage: GoogleAppsScript.Properties.Properties) {
     this.storage = storage
   }
 
+  /**
+   * Membaca properti. Satu key menghasilkan nilainya, beberapa key menghasilkan `KObject` yang juga disimpan di `localData`.
+   * @param keys - Satu atau beberapa key, boleh dalam array. Key yang tidak ada menghasilkan `null`.
+   */
   get(...keys: Array<string | string[]>): StoredValue {
     const keysKArray = KArray.init(keys, { flatting: true }) as KArray<string>,
       results = keysKArray.mapToObject(key => ({
@@ -30,7 +37,9 @@ export class Storage {
   }
 
   /**
-   * @param keys - A `KObject` sets each of its keys to its value, without `values`
+   * Menyimpan nilai sebagai JSON.
+   * @param keys - Satu key, array key, atau `KObject`. `KObject` menyimpan setiap key dengan nilainya, tanpa `values`.
+   * @param values - Nilai untuk satu key, atau array nilai yang urutan dan panjangnya sama dengan array key (default `null`).
    */
   set(keys: string | string[] | KObject<JsonSerializable>, values: JsonSerializable = null): Storage {
     if (this.localData)
@@ -52,6 +61,12 @@ export class Storage {
     return this
   }
 
+  /**
+   * Menambahkan nilai ke yang sudah tersimpan, lalu menyimpannya.
+   * @param keys - Satu key, beberapa key yang dipisah `, `, atau array key.
+   * @param values - Satu nilai per key, dengan urutan yang sama.
+   * @param options.defaultWrapAs - Pembungkus nilai kalau yang tersimpan bukan array atau object. `object`: jadi `{ [key]: nilai }`; `array`: dibungkus array, tapi yang tersimpan tetap nilainya saja; `null`: apa adanya (default `null`).
+   */
   add(keys: string | string[], values: JsonSerializable, options: { defaultWrapAs?: typeof object | typeof array | null } = {}): Storage {
     const { defaultWrapAs = null } = options,
       keyList = initArray(keys) as KArray<string>,
@@ -87,6 +102,10 @@ export class Storage {
     return this.set(currentDatas)
   }
 
+  /**
+   * Menghapus properti.
+   * @param keys - Satu atau beberapa key, boleh dalam array.
+   */
   delete(...keys: Array<string | string[]>) {
     initArray(keys, { flatting: true }).iterate(key => this.storage.deleteProperty(key as string))
     return this
@@ -98,6 +117,10 @@ export class Storage {
   }
 }
 
+/**
+ * Membuat `Storage` dari store `PropertiesService`.
+ * @param storage - Store dari `getScriptProperties()`, `getUserProperties()`, atau `getDocumentProperties()`.
+ */
 export function initStorage(storage: GoogleAppsScript.Properties.Properties): Storage {
   return new Storage(storage)
 }
