@@ -1862,7 +1862,7 @@ export class SpreadsheetManipulation {
   }
 
   /**
-   * Langsung menambahkan baris setelah tabel di sebuah range, tanpa menunggu `run()`.
+   * Menulis baris baru tepat di bawah baris terakhir tabel yang ada di sebuah range. Langsung ditulis ke sheet saat dipanggil, jadi tidak perlu `run()` (beda dengan `setValues()`, yang baru ditulis saat `run()`).
    * @param range - Range tabelnya: notasi A1 atau `[baris, kolom, opsi]`. Kalau ada beberapa sheet, hanya yang pertama.
    * @param values - Array 2D berisi baris yang ditambahkan.
    * @param options.sheet - Sheet yang dipakai: satu nama atau array nama (default sheet terpilih).
