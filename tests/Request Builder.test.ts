@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { initArray, type KArray } from '@jund-fauz/j-kompact'
 import { createGasMock, defaultData } from './gas-mock.ts'
 import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
-import type { CopyPasteOptions, RangeType, SheetType, SpreadsheetManipulationOptions } from '../src/DS-Request Builder.types.ts'
+import type { CellValue, CopyPasteOptions, RangeType, SheetType, SpreadsheetManipulationOptions } from '../src/DS-Request Builder.types.ts'
 import { formula } from '../src/DS-Formula.ts'
 import { Column, Get, Header, Protection, Row, Sheet } from '../src/Z Type.ts'
 
@@ -54,6 +54,25 @@ describe('reading', () => {
     expect([...request().values(['A1:A2', 'B1:B2'], { isAll: true, stack: 'vertical' })]).toEqual([['Nama'], ['Ani'], ['Umur'], [20]])
     expect(request().values([[2, 'Nama', { endColumn: 'Kota' }]], { isAll: true, assignKeyWith: Header }).object)
       .toEqual({ nama: 'Ani', umur: 20, kota: 'Bogor' })
+  })
+
+  it('reads ranges without an end column', () => {
+    const rows = (ranges: RangeType) => [...request().values(ranges, { isAll: true })],
+      byHeader = (range: string) => (JSON.parse as (text: string) => Record<string, CellValue[]>)(JSON.stringify(request().values(range, { isAll: true, assignKeyWith: Header })))
+    expect(rows('A2:C3')).toEqual([['Ani', 20, 'Bogor'], ['Budi', 30, 'Depok']])
+    expect(rows('A2:3')).toEqual([['Ani', 20, 'Bogor'], ['Budi', 30, 'Depok']])
+    expect(rows(['A2:3', 'A2:B3'])).toEqual([['Ani', 20, 'Bogor', 'Ani', 20], ['Budi', 30, 'Depok', 'Budi', 30]])
+    expect(byHeader('A2:3')).toEqual({ nama: ['Ani', 'Budi'], umur: [20, 30], kota: ['Bogor', 'Depok'] })
+    expect(byHeader('B2:3')).toEqual({ umur: [20, 30], kota: ['Bogor', 'Depok'] })
+    // Starts after the last header
+    expect(byHeader('F2:3')).toEqual({})
+  })
+
+  it('fills the short rows up to the longest one', () => {
+    const data = defaultData()
+    data.sheets.Data!.values[2] = ['Budi']
+    mock.reset(data)
+    expect([...request().values('A2:3', { isAll: true })]).toEqual([['Ani', 20, 'Bogor'], ['Budi', '', '']])
   })
 
   it('skips the rows hidden by a filter', () => {
@@ -130,6 +149,21 @@ describe('writing (requests and run)', () => {
     ])
   })
 
+  it('fills an open range up to the last row or column with content', () => {
+    const written = (range: RangeType, sheet: SheetType = 'Data') => {
+      mock.calls.length = 0
+      request(sheet).setValues(range, 'x').run()
+      const [, , body] = apiCalls()[0] as [string, string, { data: SheetsV4.ValueRange[] }]
+      return body.data.map(({ range, values }) => [range, values!.length, values![0]!.length])
+    }
+    expect(written('A2:C')).toEqual([['Data!A2:C', 4, 3]])
+    expect(written('A2:4')).toEqual([['Data!A2:4', 3, 3]])
+    expect(written([2, 2, { untilLastColumn: true }])).toEqual([['Data!B2:2', 1, 2]])
+    expect(written('A2:B', ['Data', 'Rekap'])).toEqual([['Data!A2:B', 4, 2], ['Rekap!A2:B', 2, 2]])
+    // Starts after the content: one row
+    expect(written('A9:B')).toEqual([['Data!A9:B', 1, 2]])
+  })
+
   it('writes formulas', () => {
     request().setValues('A1', formula().set('SUM(B1:B3)')).run()
     expect(apiCalls()).toEqual([
@@ -148,6 +182,75 @@ describe('writing (requests and run)', () => {
     ])
   })
 
+  describe('columns by header name', () => {
+    /** `Umur` is column 2 of Data and column 1 of Rekap; `B` is column 3 of Data */
+    const twoSheets = () => {
+      const data = defaultData()
+      data.sheets.Data!.values[0] = ['Nama', 'Umur', 'B']
+      data.sheets.Rekap!.values[0] = ['Umur', 'Nama']
+      mock.reset(data)
+      return data
+    }
+    const sent = () => apiCalls()
+      .filter(call => call[0] === 'batchUpdate')
+      .flatMap(call => (call[2] as SheetsV4.BatchUpdateSpreadsheetRequest).requests!)
+
+    it('finds the header in each sheet', () => {
+      twoSheets()
+      const both = request(['Data', 'Rekap'])
+      both.toggleView(Column, false, { columnOrRow: 'Umur', count: 2 }).resize('Umur', 54).move('Umur', Column, 'Nama').run()
+      both.insertAfter('Umur', Column)
+      const range = (sheetId: number, startIndex: number, count = 1) => ({ sheetId, dimension: 'COLUMNS', startIndex, endIndex: startIndex + count })
+      expect(sent()).toEqual([
+        // move() is sent right away, the queue on run()
+        { moveDimension: { source: range(0, 1), destinationIndex: 0 } },
+        { moveDimension: { source: range(1, 0), destinationIndex: 1 } },
+        { updateDimensionProperties: { range: range(0, 1, 2), properties: { hiddenByUser: true }, fields: 'hiddenByUser' } },
+        { updateDimensionProperties: { range: range(1, 0, 2), properties: { hiddenByUser: true }, fields: 'hiddenByUser' } },
+        { updateDimensionProperties: { range: range(0, 1), properties: { pixelSize: 54 }, fields: 'pixelSize' } },
+        { updateDimensionProperties: { range: range(1, 0), properties: { pixelSize: 54 }, fields: 'pixelSize' } },
+        { insertDimension: { range: range(0, 2), inheritFromBefore: true } },
+        { insertDimension: { range: range(1, 1), inheritFromBefore: true } }
+      ])
+    })
+
+    it('never reads a string as a column letter', () => {
+      expect(() => request().insertAfter('B', Column)).toThrow('Kolom dengan judul B tidak ada pada sheet Data')
+      expect(() => request().toggleView(Column, false, { columnOrRow: 'B' })).toThrow('Kolom dengan judul B')
+      expect(() => request().move('Nama', Column, 'B')).toThrow('Kolom dengan judul B')
+      expect(sent()).toEqual([])
+      twoSheets()
+      expect([...request().processRange([2, 'B'])]).toEqual(['Data!C2'])
+    })
+
+    it('keeps the numbers as they are and refuses a string row', () => {
+      request().toggleView(Column, true, { columnOrRow: 2 }).move(2, Column, 0).run()
+      request().insertAfter(2, Column)
+      expect(sent()).toMatchObject([
+        { moveDimension: { source: { startIndex: 2, endIndex: 3 }, destinationIndex: 0 } },
+        { updateDimensionProperties: { range: { startIndex: 1, endIndex: 2 } } },
+        { insertDimension: { range: { startIndex: 2, endIndex: 3 } } }
+      ])
+      expect(() => request().insertAfter('2', Row)).toThrow('Baris 2 tidak valid')
+      expect(() => request().move(1, Row, '2')).toThrow('Baris 2 tidak valid')
+    })
+
+    it('reads the headers again after the columns change', () => {
+      const data = defaultData(), builder = request(),
+        columns = () => [builder.column('Umur'), builder.processRange([2, 'Umur'])[0]]
+      expect(columns()).toEqual([2, 'Data!B2'])
+      builder.move('Umur', Column, 0)
+      data.sheets.Data!.values[0] = ['Umur', 'Nama', 'Kota']
+      mock.set(data)
+      builder.run()
+      expect(columns()).toEqual([1, 'Data!A2'])
+      data.sheets.Data!.values[0] = ['Baru', 'Umur', 'Nama', 'Kota']
+      mock.set(data)
+      builder.insertAfter(1, Column)
+      expect(columns()).toEqual([2, 'Data!B2'])
+    })
+  })
+
   it('protects and deletes protections', () => {
     request().protect({ description: 'x', editors: ['a@b.c'] }).run()
     request().delete(Protection, { key: 'kunci' }).run()
@@ -163,6 +266,53 @@ describe('writing (requests and run)', () => {
   it('deletes sheets right away', () => {
     request(['Data', 'Rekap']).delete(Sheet, { except: 'Data' })
     expect(apiCalls()).toEqual([['batchUpdate', 'SPREADSHEET_ID', { requests: [{ deleteSheet: { sheetId: 1 } }] }]])
+  })
+
+  const fiveSheets = () => {
+    const data = defaultData()
+    data.sheets = Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map((name, index) => [name, { sheetId: index + 10, values: [[name]] }]))
+    return data
+  }
+  /** The order after the calls, with the index rules of the Sheets API ("before the move" indexes) */
+  const orderAfter = (sheets: string[], move: (builder: InstanceType<typeof SpreadsheetManipulation>) => unknown) => {
+    mock.reset(fiveSheets())
+    globalThis._appCache = undefined
+    move(request(sheets))
+    const order = Object.values(fiveSheets().sheets).map(sheet => sheet.sheetId)
+    apiCalls().flatMap(call => (call[2] as SheetsV4.BatchUpdateSpreadsheetRequest).requests!).forEach(({ updateSheetProperties }) => {
+      const { sheetId, index } = updateSheetProperties!.properties!, current = order.indexOf(sheetId!)
+      order.splice(current, 1)
+      order.splice(index! > current ? index! - 1 : index!, 0, sheetId!)
+    })
+    return order.map(id => 'ABCDE'[id - 10]).join('')
+  }
+
+  it('places the sheets before another one right away', () => {
+    const place = (sheets: string[], before: string) => orderAfter(sheets, builder => builder.placeSheetBefore(before))
+    expect(place(['E'], 'B')).toBe('AEBCD')
+    expect(place(['A'], 'D')).toBe('BCADE')
+    expect(place(['A', 'B'], 'E')).toBe('CDABE')
+    expect(place(['A', 'E', 'D'], 'C')).toBe('BAEDC')
+    expect(place(['C', 'E'], 'C')).toBe('ABECD')
+    mock.reset(fiveSheets())
+    request('A').placeSheetBefore('A').placeSheetBefore('Z')
+    expect(apiCalls()).toEqual([])
+    expect(mock.logs).toContain('Sheet Z tidak ada. SKIP.')
+  })
+
+  it('moves the sheets to a position right away', () => {
+    const move = (sheets: string[], position: number) => orderAfter(sheets, builder => builder.changeSheetPosition(position))
+    expect(move(['A'], 3)).toBe('BCADE')
+    expect(move(['D'], 2)).toBe('ADBCE')
+    expect(move(['C'], 3)).toBe('ABCDE')
+    expect(move(['A'], 5)).toBe('BCDEA')
+    expect(move(['A', 'D'], 3)).toBe('BCADE')
+    expect(move(['E', 'A'], 2)).toBe('BEACD')
+    // Too far to the right: the last sheets
+    expect(move(['A', 'B'], 5)).toBe('CDEAB')
+    mock.reset()
+    request('JUL').changeSheetPosition(1)
+    expect(apiCalls()).toEqual([])
   })
 
   it('skips the sheets that do not exist', () => {

@@ -1,7 +1,8 @@
 # kompact-auto
 
 - **JANGAN mengubah file sebelum pengguna menyuruh dengan jelas** (mis. "terapkan", "kerjain", "benerin", "gas").
-  - Pertanyaan ("klo skrg?", "knp bs gitu?") dan rencana ("gw mau bikin ...") BUKAN perintah mengedit: jawab, tunjukkan potongan kodenya di chat, lalu tunggu. Ini termasuk README, tes, dan file sementara di dalam repo.
+  - Pertanyaan ("klo skrg?", "knp bs gitu?") dan rencana ("gw mau bikin ...") BUKAN perintah mengedit: jawab, tunjukkan potongan kodenya di chat, lalu tunggu. Ini termasuk file sementara di dalam repo.
+  - **Pengecualian: tes (`tests/`), README.md + README.id.md, dan penjelasan fungsi di JSDoc adalah tugas Claude.** Kalau kode berubah, langsung sesuaikan ketiganya tanpa menunggu perintah, mengikuti kode yang benar-benar ada (bukan usulan). Di `src/` hanya komentar JSDoc yang boleh diubah; kodenya tetap menunggu perintah.
   - Pengguna sering sedang mengedit file yang sama. Cek `git status` dan `git diff` sebelum mengedit; perubahan yang belum di-commit adalah milik pengguna dan tidak boleh ditimpa, dibuang, atau di-restore tanpa izin.
 - **Repo ini tidak punya versi dan rilis**: jangan menambah nomor versi, tag, GitHub release, CHANGELOG, atau bagian Versioning di README (pengecualian dari format README j-kompact).
 - Ini satu-satunya tempat mengedit library Apps Script `MASTER` (folder master-library tidak diedit lagi).

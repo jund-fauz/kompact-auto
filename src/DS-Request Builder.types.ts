@@ -74,6 +74,7 @@ export type RangeOptions = {
   endColumn?: SingleColumnType,
   endRow?: number,
   untilLastRow?: boolean,
+  untilLastColumn?: boolean,
   isLastHeader?: boolean,
   rowCount?: number,
   columnCount?: number,

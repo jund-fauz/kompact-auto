@@ -43,8 +43,19 @@ describe('DS-Range', () => {
     expect(range.columnCount()).toBe(3)
     expect(range.row({ withLastRow: true })).toEqual([2, 10])
     expect(range.rowCount()).toBe(9)
-    expect(editRange('B:D').rowCount({ needToFind: true })).toBe(Infinity)
+    expect(editRange('B:D').rowCount()).toBe(Infinity)
     expect(editRange('B2').columnCount()).toBe(1)
+    expect(editRange('B2').rowCount()).toBe(1)
+  })
+
+  it('counts an open side of a range as Infinity', () => {
+    const counts = (a1N: string) => [editRange(a1N).columnCount(), editRange(a1N).rowCount()]
+    expect(counts('B2:4')).toEqual([Infinity, 3])
+    expect(counts('2:4')).toEqual([Infinity, 3])
+    expect(counts('B2:D')).toEqual([3, Infinity])
+    expect(counts('B:D')).toEqual([3, Infinity])
+    expect(editRange('B2:4').toGrid(1)).toEqual({ sheetId: 1, startColumnIndex: 1, startRowIndex: 1, endRowIndex: 4 })
+    expect(editRange('B2:D').toGrid(1)).toEqual({ sheetId: 1, startColumnIndex: 1, endColumnIndex: 4, startRowIndex: 1 })
   })
 
   it('converts between A1 notation and GridRange', () => {
