@@ -47,7 +47,7 @@ export type SpreadsheetsService = {
   get: (spreadsheetId: string, options?: GetRequest) => SheetsV4.Spreadsheet,
   batchUpdate: (resource: SheetsV4.BatchUpdateSpreadsheetRequest, spreadsheetId: string) => SheetsV4.BatchUpdateSpreadsheetResponse,
   Sheets: {
-    copyTo: (resource: { destinationSpreadsheetId: string }, spreadsheetId: string, sheetId: number) => { sheetId: number }
+    copyTo: (resource: { destinationSpreadsheetId: string }, spreadsheetId: string, sheetId: number) => { sheetId: number, title: string }
   },
   Values: {
     get: (spreadsheetId: string, range: string, options?: ValuesQuery) => ValueRead,
@@ -62,6 +62,9 @@ export type SpreadsheetsService = {
 export type ValuesCallback = (sheet: string, column: string | undefined, row: number) => CellInput | CellInput[] | CellInput[][]
 /** `values` di `setValues()`: satu nilai, satu baris, array 2D, satu item per range, atau function. */
 export type ValuesInput = CellInput | CellInput[] | Array<CellInput | CellInput[] | CellInput[][]> | ValuesCallback
+
+/** Nama baru di `duplicateSheet()` dan `renameSheet()`: satu nama untuk satu sheet terpilih, atau function yang dipanggil untuk setiap sheet terpilih. */
+export type NewSheetName = string | ((sheet: string) => string)
 
 /** Type sebuah opsi: `undefined` kalau opsinya tidak ada. */
 export type OptionOf<Options, Key> = Key extends keyof Options ? Options[Key] : undefined

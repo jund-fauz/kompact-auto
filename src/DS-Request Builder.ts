@@ -29,7 +29,7 @@ import type {
   HeaderPosition,
   HorizontalAlignment,
   ManipulationCache,
-  MaxResult, ProcessedRange,
+  MaxResult, NewSheetName, ProcessedRange,
   ProcessRangeOptions,
   ProtectionResult,
   RangeOptions,
@@ -755,40 +755,94 @@ export class SpreadsheetManipulation {
   }
 
   /**
-   * Menduplikasi sheet pertama yang terseleksi ke sheet baru dengan nama baru.
-   * @param newName - Nama sheet hasil salinan.
+   * Nama baru untuk setiap sheet terpilih, sesuai urutan pilihan. Dicek dulu semuanya, sebelum ada request yang terkirim.
+   * Daftar sheet dibaca ulang, karena nama yang sudah dipakai bisa belum ada di cache.
+   * @param newName - Satu nama (hanya kalau sheet terpilih tepat satu), atau function yang menerima nama sheet dan mengembalikan nama barunya.
+   * @param isCopy - `true`: namanya untuk salinan, jadi nama sheet terpilih juga tidak boleh dipakai; `false`: nama sheet terpilih boleh dipakai lagi, misalnya untuk bertukar nama.
+   * @internal
    */
-  duplicateSheet(newName: string): SpreadsheetManipulation {
-    if (!this.sheet.length)
-      return this
-    const { sheetId } = spreadsheet.Sheets.copyTo({ destinationSpreadsheetId: this.spreadsheetId }, this.spreadsheetId, keysOf(this.sheetId)[this.sheet[0]]!),
-      cache = getGlobalCache()[CacheType.SheetIds][this.spreadsheetId]
-    if (cache)
-      cache[newName] = sheetId
-    this.sheet = initArray(newName).castToString()
-    this.sheetId.set(newName, sheetId)
-    return this.renameSheet(newName)
+  newSheetNames(newName: NewSheetName, isCopy: boolean): string[] {
+    if (typeof newName !== 'function' && this.sheet.length > 1)
+      throw Error(localize({
+        id: `Ada ${this.sheet.length} sheet yang terpilih, jadi nama barunya harus berupa function, misalnya sheet => sheet + ' baru'.`,
+        en: `${this.sheet.length} sheets are selected, so the new name must be a function, for example sheet => sheet + ' new'.`
+      }))
+    const names = Array.from(this.sheet, sheet => (typeof newName === 'function' ? newName(sheet) : newName).toString()),
+      // Seperti di Sheets, huruf besar dan kecil dianggap sama
+      keys = names.map(name => name.toLowerCase()),
+      repeated = names.find((_, index) => keys.indexOf(keys[index]) !== index)
+    if (repeated !== undefined)
+      throw Error(localize({ id: `Nama baru ${repeated} dipakai untuk lebih dari satu sheet.`, en: `The new name ${repeated} is used for more than one sheet.` }))
+    this.readSheetIds()
+    const usedKeys = Object.keys(keysOf(this.sheetId)).filter(name => isCopy || !this.sheet.includes(name)).map(name => name.toLowerCase()),
+      used = names.find((_, index) => usedKeys.includes(keys[index]))
+    if (used !== undefined)
+      throw Error(localize({ id: `Nama baru ${used} sudah dipakai sheet lain.`, en: `The new name ${used} is already used by another sheet.` }))
+    return names
   }
 
   /**
-   * Mengganti nama sheet yang terseleksi via updateSheetProperties request.
-   * @param newName - Nama baru untuk sheet terpilih pertama.
+   * Langsung menduplikasi setiap sheet terpilih di spreadsheet yang sama, lalu memilih semua salinannya.
+   * @param newName - Nama salinannya: string kalau sheet terpilih tepat satu, atau function `(namaSheet) => namaBaru` untuk satu atau beberapa sheet. Error kalau berupa string padahal sheet terpilih lebih dari satu, atau kalau nama barunya kembar atau sudah dipakai sheet lain.
    */
-  renameSheet(newName: string): SpreadsheetManipulation {
+  duplicateSheet(newName: NewSheetName): SpreadsheetManipulation {
     if (!this.sheet.length)
       return this
-    this.batchUpdate({
-      requests: [{
+    const names = this.newSheetNames(newName, true),
+      copies = Array.from(this.sheet, sheet => spreadsheet.Sheets.copyTo({ destinationSpreadsheetId: this.spreadsheetId }, this.spreadsheetId, keysOf(this.sheetId)[sheet]!))
+    // Nama dari API ("Copy of ...") dulu, supaya pilihannya tetap menunjuk ke salinannya kalau ganti namanya gagal
+    copies.forEach(({ title, sheetId }) => this.sheetId.set(title, sheetId))
+    this.sheet = initArray(copies.map(({ title }) => title)).castToString()
+    return this.applySheetNames(names)
+  }
+
+  /**
+   * Langsung mengganti nama setiap sheet terpilih via updateSheetProperties request, lalu memilih sheet itu dengan nama barunya.
+   * Kalau request-nya gagal, pilihan sheet tetap memakai nama lama.
+   * @param newName - Nama barunya: string kalau sheet terpilih tepat satu, atau function `(namaSheet) => namaBaru` untuk satu atau beberapa sheet. Error kalau berupa string padahal sheet terpilih lebih dari satu, atau kalau nama barunya kembar atau sudah dipakai sheet lain.
+   */
+  renameSheet(newName: NewSheetName): SpreadsheetManipulation {
+    if (!this.sheet.length)
+      return this
+    return this.applySheetNames(this.newSheetNames(newName, false))
+  }
+
+  /**
+   * Mengirim nama baru sheet terpilih, lalu memilih sheet itu dengan nama barunya. Kalau request-nya gagal, pilihannya tidak berubah.
+   * @param names - Nama baru setiap sheet terpilih, sesuai urutan pilihan.
+   * @internal
+   */
+  applySheetNames(names: string[]): SpreadsheetManipulation {
+    const oldNames = Array.from(this.sheet),
+      rename = (title: string, index: number) => ({
         updateSheetProperties: {
           properties: {
-            sheetId: keysOf(this.sheetId)[this.sheet[0]],
-            title: newName.toString()
+            sheetId: keysOf(this.sheetId)[oldNames[index]],
+            title
           },
           fields: 'title'
         }
-      }]
-    })
-    resetCache()
+      }),
+      // Sheets API mengganti nama satu per satu dan menolak nama yang masih dipakai sheet lain, misalnya saat dua nama bertukar
+      isTaken = names.some((name, index) => oldNames.some((oldName, no) => no !== index && oldName.toLowerCase() === name.toLowerCase())),
+      response = this.batchUpdate({
+        requests: [
+          ...(isTaken ? names.map((_, index) => rename(`#TEMP#${index}_${Date.now()}`, index)) : []),
+          ...names.map(rename)
+        ]
+      })
+    this.resetLayoutCache()
+    if (!response)
+      return this
+    /** Memindahkan isi key nama lama ke nama baru; dibuat ulang supaya nama yang saling bertukar tetap benar */
+    const renameKeys = (object: KObject<number>): KObject<number> => initObject<number>(Object.fromEntries(
+        Object.entries(keysOf(object)).map(([name, value]) => [names[oldNames.indexOf(name)] ?? name, value!])
+      ))
+    this.sheetId = renameKeys(this.sheetId)
+    this.headerRow = renameKeys(this.headerRow)
+    this.sheet = initArray(names).castToString()
+    // Dibaca ulang oleh protect(): isinya masih memakai nama lama
+    delete this.deleteProtections
     return this
   }
 
