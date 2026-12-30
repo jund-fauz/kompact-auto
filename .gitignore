@@ -6,5 +6,6 @@ Z Internal Type.js
 node_modules
 dist
 dist.parts
+dist.check
 .j-kompact
 tests/try.ts

@@ -6,7 +6,8 @@ import { getFileIdByName } from './F-Drive.ts'
  * Di hasil build Apps Script, class ini memakai nama `KString` dan punya j-kompact diganti nama.
  */
 export class KString<T extends string = string> extends BaseKString<T> {
-  searchFile(): string | null {
+  /** Mencari ID file Google Sheets yang namanya persis sama dengan teks ini, di seluruh Drive. Error kalau tidak ada. */
+  searchFile(): string {
     return getFileIdByName(this.toString())
   }
 }

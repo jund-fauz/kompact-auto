@@ -50,6 +50,11 @@ jobs:
       - name: Build for Google Apps Script
         run: bun run build
 
+      # Type yang hilang di dist/ jadi warning kuning dan tabel di ringkasan run; push tetap jalan
+      - name: Check the types of the built files
+        continue-on-error: true
+        run: bun run test:gas
+
       - name: Write clasp credentials
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

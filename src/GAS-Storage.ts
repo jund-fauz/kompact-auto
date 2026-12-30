@@ -17,8 +17,15 @@ export class Storage {
 
   /**
    * Membaca properti. Satu key menghasilkan nilainya, beberapa key menghasilkan `KObject` yang juga disimpan di `localData`.
+   * Type nilainya bisa disebut sendiri, tapi tidak dicek saat script berjalan: `get<number>('lastRow')`.
    * @param keys - Satu atau beberapa key, boleh dalam array. Key yang tidak ada menghasilkan `null`.
    */
+  get<T extends StoredValue = StoredValue>(key: string): T | null
+
+  get<T extends JsonValue = JsonValue>(first: string, second: string, ...others: Array<string | string[]>): KObject<T | null>
+
+  get(...keys: Array<string | string[]>): StoredValue
+
   get(...keys: Array<string | string[]>): StoredValue {
     const keysKArray = KArray.init(keys, { flatting: true }) as KArray<string>,
       results = keysKArray.mapToObject(key => ({

@@ -1,13 +1,14 @@
 import { log } from '@jund-fauz/j-kompact'
 import { getColumnLetter } from './DS-Column.ts'
 import type { Event, EventDetail, RemoteEventDetail } from './DS-Event.types.ts'
+import type { ColumnNotation } from './DS-Range.types.ts'
 
 /**
  * Mengubah event edit jadi object biasa, dan mencetak range, value, dan pengeditnya ke log.
  * @param e - Object event dari trigger `onEdit(e)`.
  * @param options.columnInLetter - `true`: `column` berupa huruf (`B`); `false`: nomor mulai dari 1 (default `false`).
  */
-export function getEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): EventDetail {
+export function getEventDetail<ColumnInLetter extends boolean = false>(e: Event, options: { columnInLetter?: ColumnInLetter } = {}): EventDetail<ColumnInLetter> {
   const { columnInLetter = false } = options,
     range = e.range,
     sheet = range.getSheet().getName(),
@@ -16,7 +17,7 @@ export function getEventDetail(e: Event, options: { columnInLetter?: boolean } =
   return {
     sheet,
     range: `${sheet}!${range.getA1Notation()}`,
-    column: columnInLetter ? getColumnLetter(column) : column,
+    column: (columnInLetter ? getColumnLetter(column) : column) as ColumnNotation<ColumnInLetter>,
     row: range.getRow(),
     user: e.user.getEmail(),
     value: e.value,
@@ -29,7 +30,7 @@ export function getEventDetail(e: Event, options: { columnInLetter?: boolean } =
  * @param e - Object event dari trigger `onEdit(e)`.
  * @param options.columnInLetter - `true`: `column` berupa huruf (`B`); `false`: nomor mulai dari 1 (default `false`).
  */
-export function getRemoteEventDetail(e: Event, options: { columnInLetter?: boolean } = {}): RemoteEventDetail {
+export function getRemoteEventDetail<ColumnInLetter extends boolean = false>(e: Event, options: { columnInLetter?: ColumnInLetter } = {}): RemoteEventDetail<ColumnInLetter> {
   return {
     spreadsheetId: e.source.getId(),
     ...getEventDetail(e, options)

@@ -118,7 +118,7 @@ export class SpreadsheetManipulation {
     this.customRequests = customRequests ?? {}
     this.responses = []
     this.spreadsheet = spreadsheetIdOrTitle ?? activeSpreadsheetId()
-    this.spreadsheetId = this.spreadsheet.includes(' ') ? getFileIdByName(this.spreadsheet) as string : this.spreadsheet
+    this.spreadsheetId = this.spreadsheet.includes(' ') ? getFileIdByName(this.spreadsheet) : this.spreadsheet
     this.batch = batch
     this.withoutRetry = withoutRetry
     this.withLog = withLog
@@ -153,10 +153,10 @@ export class SpreadsheetManipulation {
 
     switch (sheet) {
       case DailyHelper:
-        this.sheet = initArray(iterate(i => `H${i}`, { until: 31 }) as string[])
+        this.sheet = initArray(iterate(i => `H${i}`, { until: 31, withReturnValue: true }))
         break
       case Daily:
-        this.sheet = initArray(iterate(i => `${i}`, { until: 31 }) as string[])
+        this.sheet = initArray(iterate(i => `${i}`, { until: 31, withReturnValue: true }))
         break
       case Monthly:
         this.sheet = shortMonths as KArray<string>
@@ -1721,7 +1721,7 @@ export class SpreadsheetManipulation {
    */
   copyEditorFrom(otherSpreadsheetName: string, options: { asViewer?: boolean } = {}) {
     const { asViewer = false } = options
-    syncRoles(getFileIdByName(otherSpreadsheetName) as string, this.spreadsheetId, asViewer)
+    syncRoles(getFileIdByName(otherSpreadsheetName), this.spreadsheetId, asViewer)
   }
 
   /**
