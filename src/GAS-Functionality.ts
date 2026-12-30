@@ -10,7 +10,7 @@ import type { JsonValue } from './GAS-API.types.ts'
  * @internal
  */
 export function retryValue<T>(func: () => T, options: RetryOptions = {}): T | null {
-  return (retry as (func: () => T, options: RetryOptions & { withReturnValue: true }) => T | null)(func, { ...options, withReturnValue: true })
+  return retry<T>(func, { ...options, withReturnValue: true })
 }
 
 /**

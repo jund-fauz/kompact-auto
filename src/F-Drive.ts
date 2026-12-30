@@ -54,6 +54,10 @@ export function getFolderIdFromPath(path: string, options: { isSharedAccount?: b
  * @param options.withLog - `true`: mencetak query dan hasilnya ke log; `false`: tidak mencetaknya (default `true`).
  * @param options.notRequiredToFound - `true`: mengembalikan `null` kalau file tidak ada; `false`: error (default `false`).
  */
+export function getFileIdByName(name: string, type?: string, options?: { folderPath?: string, folderId?: string, isSharedAccount?: boolean, withLog?: boolean, notRequiredToFound?: false }): string
+
+export function getFileIdByName(name: string, type?: string, options?: { folderPath?: string, folderId?: string, isSharedAccount?: boolean, withLog?: boolean, notRequiredToFound?: boolean }): string | null
+
 export function getFileIdByName(name: string, type: string = Spreadsheet, options: { folderPath?: string, folderId?: string, isSharedAccount?: boolean, withLog?: boolean, notRequiredToFound?: boolean } = {}): string | null {
   const cache = getGlobalCache(), { folderPath = '', folderId = '', isSharedAccount = false, withLog = true, notRequiredToFound = false } = options, cacheKey = folderPath + name
   if (!cache.fileIds[cacheKey]) {
@@ -95,6 +99,12 @@ export function getFileIdByName(name: string, type: string = Spreadsheet, option
  * @param options.isSharedAccount - `true`: folder pertama di path dicari di semua yang bisa diakses, termasuk yang dibagikan; `false`: harus ada di root My Drive (default `false`).
  * @param options.withName - `true`: `KObject` nama ke ID; `false`: `KArray` berisi ID (default `false`).
  */
+export function getFileIdsIn(path: string, options: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName: true }): KObject<string>
+
+export function getFileIdsIn(path: string, options?: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName?: false }): KArray<string>
+
+export function getFileIdsIn(path: string, options?: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName?: boolean }): KArray<string> | KObject<string>
+
 export function getFileIdsIn(path: string, options: { ownedBy?: string | null, withLog?: boolean, isSharedAccount?: boolean, withName?: boolean } = {}): KArray<string> | KObject<string> {
   const { ownedBy = null, withLog = true, isSharedAccount = false, withName = false } = options,
     parentFolderId: string | null = path.includes('/') ? retryValue(() => getFolderIdFromPath(path, { isSharedAccount, withLog })) : path

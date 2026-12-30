@@ -1,3 +1,5 @@
+import type { ColumnNotation } from './DS-Range.types.ts'
+
 export type Event = {
   range: GoogleAppsScript.Spreadsheet.Range
   source: GoogleAppsScript.Spreadsheet.Spreadsheet
@@ -8,15 +10,16 @@ export type Event = {
   user: GoogleAppsScript.Base.User
 }
 
-export type EventDetail = {
+/** `ColumnInLetter` bernilai `true`: `column` berupa huruf, `false`: angka. */
+export type EventDetail<ColumnInLetter = boolean> = {
   sheet: string
   range: string
   /** Huruf dengan `columnInLetter`, selain itu angka */
-  column: string | number
+  column: ColumnNotation<ColumnInLetter>
   row: number
   user: string
   value: string | undefined
   oldValue: string | undefined
 }
 
-export type RemoteEventDetail = EventDetail & { spreadsheetId: string }
+export type RemoteEventDetail<ColumnInLetter = boolean> = EventDetail<ColumnInLetter> & { spreadsheetId: string }
