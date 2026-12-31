@@ -677,11 +677,13 @@ export class SpreadsheetManipulation {
           let isHidden = false
           for (const columnIndex in keysOf(specsMap)) {
             const realIndex = Number(columnIndex) - columns[0][0] + 1,
-              { hiddenValues, visibleBackgroundColor } = keysOf(specsMap)[columnIndex]!
+              { hiddenValues, visibleBackgroundColor } = keysOf(specsMap)[columnIndex]!,
+              background = metadatas?.[columnIndex]?.[row]?.values?.[0]?.effectiveFormat?.backgroundColor
             // noinspection JSDeprecatedSymbols
             if (
               containOneOf(String(rowData[realIndex] || ''), hiddenValues)
-              || (visibleBackgroundColor && !sameWith(metadatas?.[columnIndex]?.[row]?.values![0]?.effectiveFormat?.backgroundColor, visibleBackgroundColor, { withLog: this.withLog }))
+              // API menghilangkan komponen warna yang bernilai 0
+              || (visibleBackgroundColor && !(background && (['red', 'green', 'blue'] as const).every(key => (background[key] ?? 0) === (visibleBackgroundColor[key] ?? 0))))
             )
               isHidden = true
           }

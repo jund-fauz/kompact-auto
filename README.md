@@ -238,7 +238,7 @@ Header rows and sheet sizes read to resolve ranges are kept in the object, so th
 | `fillEmpty` | `true` | Fills the missing cells with `''` (see `isAll` and `stack`) |
 | `vro` | `MASTER.AsFormatted` | The value render option: `MASTER.AsFormatted`, `MASTER.AsUnformatted` or `MASTER.AsFormula` |
 | `notFiltered` | `false` | `true`: removes the rows hidden by the filter of the sheet of the first range (the n-th item is removed when the n-th row is hidden); an error while reading the hidden rows is ignored and nothing is removed. With `filterViewName`, removes the rows hidden by that filter view instead |
-| `filterViewName` | `null` | With `notFiltered`: the name of a filter view. A row is hidden when a cell of a filtered column contains one of the hidden values of the view, or when the view has a visible background color and the cell has another one. Needs rows (`isAll: true`) |
+| `filterViewName` | `null` | With `notFiltered`: the name of a filter view. A row is hidden when a cell of a filtered column contains one of the hidden values of the view, or when the view has a visible background color and the red, green or blue of the cell differs (a missing component counts as `0`). Needs rows (`isAll: true`) |
 | `withRows` | `false` | With `notFiltered`: returns `{ values, rows }`, where `rows` are the `[first, last]` row numbers of each group of visible rows |
 | `dateFormat` | `''` | Formats the items that are `Date` objects with `KDate.format(dateFormat)`. The Sheets API returns strings, numbers and booleans, so this does not change the values read here |
 | `assignKeyWith` | `null` | Returns a `KObject` instead of a list. `MASTER.Sheet`: one key per range, the sheet name; `MASTER.Range`: the A1 notation without the sheet (`'A1:B5'`); `MASTER.RangeAndSheet`: `'Sheet1!A1:B5'`. The value of a key is the flat list of the cells of the range, or its rows with `isAll`. `MASTER.Header`: one key per column, the header name in camel case (the header row of the first selected sheet, or the `headerRow` option of `[row, column, options]` ranges), and the value is the list of the cells of that column (one value when there is one row); needs rows (`isAll: true`) |
@@ -810,17 +810,39 @@ This section is for working on kompact-auto itself.
 git clone https://github.com/jund-fauz/kompact-auto.git
 cd kompact-auto
 bun install
-bun run test       # the test suite (Vitest)
+bun run test       # the tests that need no Google service (Vitest)
 bun run typecheck  # the types of src/ and tests/
 bun run build      # the Apps Script files in dist/
 bun run test:gas   # after the build: no type in dist/ became any and no overload got lost (TypeScript 7 and 5.9)
+bun run build:live # after the build: dist.live/, the library plus the live tests
+bun run test:live  # runs the live tests in the test project (needs UJI_URL and UJI_TOKEN)
 ```
 
 The source is TypeScript in `src/`. `bun run build` downloads the source of the installed j-kompact version from JSR and builds both into one folder of Apps Script files.
 
 | GitHub Action | Runs |
 |---|---|
-| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project (no version is created: versions are made by hand). Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets |
+| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project (no version is created: versions are made by hand). Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets. After the push, the `live` job pushes the same commit to the test project and runs the live tests there. A failed case makes the run red and is listed in its summary, but the push has already happened. Needs the `GAS_TEST_SCRIPT_ID`, `UJI_URL` and `UJI_TOKEN` secrets |
+
+### Live tests
+
+Everything that calls Google (Sheets, Drive, properties) is tested in Apps Script against a real spreadsheet, not against an imitation of the API. The cases are in `tests/live/`; they are never part of `dist/`.
+
+To run them by hand, push `dist.live/` to a standalone Apps Script project used only for tests, and run `ujiSemua()` in its editor. Run it again while the log ends with `BELUM SELESAI`: Apps Script stops a run after 6 minutes, so each run continues where the last one stopped. The results are in the `HASIL` sheet of a test spreadsheet, which is created on the first run: `LULUS` (passed), `GAGAL` (failed), `BATASAN` (a known limitation) or `DILEWATI` (skipped, with the reason).
+
+| Script Property of the test project | Use |
+|---|---|
+| `UJI_SPREADSHEET_ID` | The test spreadsheet. Empty: created once and saved here. Its `HASIL` sheet is cleared at every start |
+| `UJI_EMAIL_KEDUA` | The email of a second account, for `copyEditorFrom()`. Empty: those cases are skipped |
+
+GitHub Actions starts the tests through a small web app in a second project, which uses the test project as a library in development mode. It always runs the code pushed last, so it is deployed once:
+
+1. Create two standalone projects at [script.new](https://script.new): the test project and the runner.
+2. Run `bun run build && bun run build:live`. Put `{"scriptId":"<test project>","rootDir":"."}` in `dist.live/.clasp.json`, then run `bunx @google/clasp push --force` in `dist.live/`.
+3. In the test project, run `ujiSemua()` once and accept the permissions. Then choose **Deploy > New deployment > Library**: a library needs one saved version.
+4. In the runner, paste `tests/live/runner/Kode.js` and `tests/live/runner/appsscript.json` (show the manifest in **Project Settings**), with the script ID of the test project as `libraryId`. Add the Script Property `UJI_TOKEN` with a long random text.
+5. In the runner, run `mintaIzin()` once and accept the permissions. Then choose **Deploy > New deployment > Web app**, executed as you, with access for anyone. Requests without the token are refused.
+6. Add the GitHub secrets `GAS_TEST_SCRIPT_ID` (the test project), `CLASPRC_TEST_JSON` (a `.clasprc.json` from an account that can edit the test project), `UJI_URL` (the web app URL that ends in `/exec`) and `UJI_TOKEN` (the same text as in the runner).
 
 ## AI-assisted development
 

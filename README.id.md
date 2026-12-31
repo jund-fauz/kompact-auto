@@ -238,7 +238,7 @@ Baris header dan ukuran sheet yang dibaca untuk memproses range disimpan di obje
 | `fillEmpty` | `true` | Mengisi cell yang tidak ada dengan `''` (lihat `isAll` dan `stack`) |
 | `vro` | `MASTER.AsFormatted` | Value render option: `MASTER.AsFormatted`, `MASTER.AsUnformatted`, atau `MASTER.AsFormula` |
 | `notFiltered` | `false` | `true`: menghapus baris yang disembunyikan filter di sheet range pertama (item ke-n dihapus kalau baris ke-n tersembunyi); error saat membaca baris tersembunyi diabaikan dan tidak ada yang dihapus. Dengan `filterViewName`, yang dihapus adalah baris yang disembunyikan filter view itu |
-| `filterViewName` | `null` | Dengan `notFiltered`: nama filter view. Sebuah baris dianggap tersembunyi kalau cell di kolom yang difilter mengandung salah satu hidden value filter view itu, atau kalau filter view punya warna background yang terlihat dan cell-nya berwarna lain. Butuh baris (`isAll: true`) |
+| `filterViewName` | `null` | Dengan `notFiltered`: nama filter view. Sebuah baris dianggap tersembunyi kalau cell di kolom yang difilter mengandung salah satu hidden value filter view itu, atau kalau filter view punya warna background yang terlihat dan merah, hijau, atau biru cell-nya berbeda (komponen yang tidak ada dihitung `0`). Butuh baris (`isAll: true`) |
 | `withRows` | `false` | Dengan `notFiltered`: mengembalikan `{ values, rows }`, dengan `rows` berisi nomor baris `[first, last]` setiap kelompok baris yang terlihat |
 | `dateFormat` | `''` | Memformat item yang berupa object `Date` dengan `KDate.format(dateFormat)`. Sheets API mengembalikan string, angka, dan boolean, jadi opsi ini tidak mengubah value yang dibaca di sini |
 | `assignKeyWith` | `null` | Mengembalikan `KObject`, bukan daftar. `MASTER.Sheet`: satu key per range, nama sheet-nya; `MASTER.Range`: notasi A1 tanpa sheet (`'A1:B5'`); `MASTER.RangeAndSheet`: `'Sheet1!A1:B5'`. Value setiap key adalah daftar rata cell range itu, atau barisnya kalau `isAll`. `MASTER.Header`: satu key per kolom, nama header dalam camel case (baris header sheet terpilih pertama, atau opsi `headerRow` range `[row, column, options]`), dan value-nya daftar cell kolom itu (satu value kalau hanya ada satu baris); butuh baris (`isAll: true`) |
@@ -810,17 +810,39 @@ Bagian ini untuk mengembangkan kompact-auto itu sendiri.
 git clone https://github.com/jund-fauz/kompact-auto.git
 cd kompact-auto
 bun install
-bun run test       # test suite (Vitest)
+bun run test       # tes yang tidak butuh layanan Google (Vitest)
 bun run typecheck  # tipe src/ dan tests/
 bun run build      # file Apps Script di dist/
 bun run test:gas   # setelah build: tidak ada tipe di dist/ yang jadi any dan tidak ada overload yang hilang (TypeScript 7 dan 5.9)
+bun run build:live # setelah build: dist.live/, library ditambah tes live
+bun run test:live  # menjalankan tes live di project uji (butuh UJI_URL dan UJI_TOKEN)
 ```
 
 Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact versi yang terpasang dari JSR, lalu membangun keduanya menjadi satu folder file Apps Script.
 
 | GitHub Action | Menjalankan |
 |---|---|
-| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`) |
+| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`). Setelah push, job `live` mendorong commit yang sama ke project uji dan menjalankan tes live di sana. Kasus yang gagal membuat run-nya merah dan tercantum di ringkasannya, tapi push-nya sudah terjadi. Butuh secret `GAS_TEST_SCRIPT_ID`, `UJI_URL`, dan `UJI_TOKEN` |
+
+### Tes live
+
+Semua yang memanggil Google (Sheets, Drive, properties) dites di Apps Script dengan spreadsheet asli, bukan dengan tiruan API-nya. Kasusnya ada di `tests/live/` dan tidak pernah ikut ke `dist/`.
+
+Untuk menjalankannya sendiri, push `dist.live/` ke project Apps Script standalone yang khusus untuk tes, lalu jalankan `ujiSemua()` di editornya. Jalankan lagi selama log-nya berakhir dengan `BELUM SELESAI`: Apps Script menghentikan eksekusi setelah 6 menit, jadi setiap eksekusi melanjutkan dari yang sebelumnya. Hasilnya ada di sheet `HASIL` pada spreadsheet uji, yang dibuat saat pertama kali dijalankan: `LULUS`, `GAGAL`, `BATASAN` (keterbatasan yang sudah diketahui), atau `DILEWATI` (beserta alasannya).
+
+| Script Property project uji | Kegunaan |
+|---|---|
+| `UJI_SPREADSHEET_ID` | Spreadsheet uji. Kosong: dibuat sekali, lalu disimpan di sini. Sheet `HASIL` di dalamnya dikosongkan setiap kali tes dimulai |
+| `UJI_EMAIL_KEDUA` | Email akun kedua, untuk `copyEditorFrom()`. Kosong: kasusnya dilewati |
+
+GitHub Actions memulai tesnya lewat web app kecil di project kedua, yang memakai project uji sebagai library dalam mode pengembangan. Yang jalan selalu kode terakhir yang di-push, jadi deploy-nya cukup sekali:
+
+1. Buat dua project standalone di [script.new](https://script.new): project uji dan runner.
+2. Jalankan `bun run build && bun run build:live`. Isi `dist.live/.clasp.json` dengan `{"scriptId":"<project uji>","rootDir":"."}`, lalu jalankan `bunx @google/clasp push --force` di `dist.live/`.
+3. Di project uji, jalankan `ujiSemua()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Library**: library butuh satu versi yang tersimpan.
+4. Di runner, tempel `tests/live/runner/Kode.js` dan `tests/live/runner/appsscript.json` (tampilkan manifest-nya di **Project Settings**), dengan script ID project uji sebagai `libraryId`. Tambahkan Script Property `UJI_TOKEN` berisi teks acak yang panjang.
+5. Di runner, jalankan `mintaIzin()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Web app**, dijalankan sebagai Anda, dengan akses untuk siapa saja. Permintaan tanpa token ditolak.
+6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `CLASPRC_TEST_JSON` (`.clasprc.json` dari akun yang bisa mengedit project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di runner).
 
 ## Pengembangan dengan bantuan AI
 

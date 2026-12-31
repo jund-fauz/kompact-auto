@@ -38,7 +38,7 @@ Typing `/deliver` is the permission to edit the README and the tests, commit, pu
 
 ## 4. Tests
 
-- Make sure every new behavior has a test in `tests/`, then run `bun run typecheck`, `bun run test` and `bun run build`.
+- Make sure every new behavior has a test: in `tests/live/` if it calls Google, otherwise in `tests/`. Then run `bun run typecheck`, `bun run test`, `bun run build` and `bun run build:live`. The live tests themselves run in GitHub Actions after the merge.
 - If a test fails because the behavior was changed on purpose, fix the test. If it fails because of the code, do not change the test to make it pass.
 
 > **STOP on a critical bug.** If you find a critical bug (e.g. fatal error, data written to the wrong cell or sheet, fundamentally wrong behavior, a regression that breaks a core feature), STOP here. Do not commit, push, open a pull request or merge. Report the bug to the user, with the call that causes it, and wait for a decision — continue only after the bug is fixed (or the user explicitly decides to proceed). A limitation the user already accepted and documented is not a reason to stop.
