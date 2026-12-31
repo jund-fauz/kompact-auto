@@ -12,6 +12,7 @@ name: Push to Google Apps Script
 # tesnya di sana. Tes yang gagal membuat run ini merah, tapi tidak membatalkan push yang sudah terjadi.
 # Secret tambahannya (cara membuatnya ada di README, bagian Development):
 # - GAS_TEST_SCRIPT_ID: script ID project uji. Tidak boleh sama dengan GAS_SCRIPT_ID.
+# - CLASPRC_TEST_JSON: seperti CLASPRC_JSON, untuk akun yang bisa mengedit project uji.
 # - UJI_URL: URL web app runner (berakhiran /exec).
 # - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project runner.
 
@@ -114,11 +115,12 @@ jobs:
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           GAS_TEST_SCRIPT_ID: ${{ secrets.GAS_TEST_SCRIPT_ID }}
+          CLASPRC_TEST_JSON: ${{ secrets.CLASPRC_TEST_JSON }}
           UJI_URL: ${{ secrets.UJI_URL }}
           UJI_TOKEN: ${{ secrets.UJI_TOKEN }}
         run: |
           problem=
-          for name in GAS_TEST_SCRIPT_ID UJI_URL UJI_TOKEN; do
+          for name in GAS_TEST_SCRIPT_ID CLASPRC_TEST_JSON UJI_URL UJI_TOKEN; do
             [ -n "${!name}" ] || problem="$problem Missing secret $name."
           done
           if [ -n "$GAS_TEST_SCRIPT_ID" ] && [ "$GAS_TEST_SCRIPT_ID" = "$GAS_SCRIPT_ID" ]; then
@@ -146,11 +148,11 @@ jobs:
 
       - name: Push to the test project
         env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASPRC_TEST_JSON: ${{ secrets.CLASPRC_TEST_JSON }}
           GAS_TEST_SCRIPT_ID: ${{ secrets.GAS_TEST_SCRIPT_ID }}
         working-directory: dist.live
         run: |
-          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '%s' "$CLASPRC_TEST_JSON" > ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":"."}' "$GAS_TEST_SCRIPT_ID" > .clasp.json
           $CLASP push --force
 
