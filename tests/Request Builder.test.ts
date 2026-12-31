@@ -115,6 +115,7 @@ describe('reading', () => {
 
   it('finds a row with a text finder', () => {
     expect(request().search(1, 1, 'Budi', Row)).toBe(3)
+    expect(() => request().search(3, 1, 'Depok', Column)).not.toThrow()
     expect(mock.calls).toContainEqual(['createTextFinder', 'A1:A', 'Budi'])
   })
 })
