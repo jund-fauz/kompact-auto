@@ -1,7 +1,7 @@
 import { array, initArray, initObject, isObject, KArray, kArray, KObject, kObject, lazyWrap, object, parse, wrap, localize } from '@jund-fauz/j-kompact'
-import { keysOf } from './GAS-Functionality.ts'
-import type { JsonSerializable, JsonValue } from './GAS-API.types.ts'
-import type { StoredValue } from './GAS-Storage.types.ts'
+import { keysOf } from './Internal.ts'
+import type { JsonSerializable, JsonValue } from './types/API.ts'
+import type { StoredValue } from './types/Storage.ts'
 
 /** Manipulasi Storage App Script */
 export class Storage {

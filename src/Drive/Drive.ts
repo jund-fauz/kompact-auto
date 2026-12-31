@@ -1,8 +1,8 @@
 import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
 import { initArray, initObject, log, templateLogError, type KArray, type KObject } from '@jund-fauz/j-kompact'
-import { addToGlobalCache, getGlobalCache } from './Cache.ts'
-import { retryValue } from './GAS-Functionality.ts'
-import { CacheType, Folder, Spreadsheet } from './Z Type.ts'
+import { addToGlobalCache, getGlobalCache } from '../Etc/Cache.ts'
+import { retryValue } from '../AppScript/Internal.ts'
+import { CacheType, Folder, Spreadsheet } from '../Etc/Z Type.ts'
 
 const config = {
   includeItemsFromAllDrives: true,

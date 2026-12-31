@@ -1,6 +1,6 @@
 import type { DriveV3 } from '@jund-fauz/google-apps-script-types'
 import { localize } from '@jund-fauz/j-kompact'
-import { retryValue } from './GAS-Functionality.ts'
+import { retryValue } from '../AppScript/Internal.ts'
 
 /**
  * Menyalin izin akses sebuah file Drive ke file lain, kecuali pemiliknya, tanpa email notifikasi.

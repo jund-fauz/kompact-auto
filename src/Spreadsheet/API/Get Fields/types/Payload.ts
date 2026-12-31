@@ -1,5 +1,5 @@
 import type { KObject } from '@jund-fauz/j-kompact'
-import type { ProtectedRangePayload, SheetPayload, SheetPropertiesPayload } from './DS-Payload.ts'
+import type { ProtectedRangePayload, SheetPayload, SheetPropertiesPayload } from '../Payload.ts'
 
 /** `KObject` di dalam `PayloadContent`, type sendiri supaya TypeScript 5.9 bisa membacanya di JSDoc hasil build. */
 export type PayloadObject = KObject<PayloadContent>

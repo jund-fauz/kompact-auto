@@ -1,4 +1,4 @@
-import type { ColumnNotation } from './DS-Range.types.ts'
+import type { ColumnNotation } from '../../Range/types/Range.ts'
 
 export type Event = {
   range: GoogleAppsScript.Spreadsheet.Range

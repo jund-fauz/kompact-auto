@@ -1,7 +1,7 @@
 import { subtract, localize } from '@jund-fauz/j-kompact'
-import { getColumnLetter, getColumnNum } from './DS-Column.ts'
-import { Column, Regex, Row } from './Z Type.ts'
-import type { GridRange, RangeColumn, RangeRow } from './DS-Range.types.ts'
+import { getColumnLetter, getColumnNum } from './Column.ts'
+import { Column, Regex, Row } from '../../Etc/Z Type.ts'
+import type { GridRange, RangeColumn, RangeRow } from './types/Range.ts'
 
 /**
  * Membaca bagian-bagian notasi A1: nama sheet, kolom, dan baris.

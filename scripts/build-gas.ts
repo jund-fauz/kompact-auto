@@ -11,7 +11,8 @@
  * 3. Nama yang dideklarasikan keduanya:
  *    - class (`KString`): punya j-kompact diganti nama (`JKompactKString`), punya kompact-auto meng-extend-nya;
  *    - function (`initString`): punya j-kompact dibuang, jadi seluruh library memakai punya kompact-auto.
- *    File `<name>.types.ts` di src/ (hanya deklarasi type) masuk ke `<name>.js`, di depan kodenya.
+ *    File di subfolder src/ dapat prefix dari nama foldernya (`PREFIX_OF`): `Spreadsheet/Range.ts` -> `DS-Range.js`.
+ *    File `types/<name>.ts` di src/ (hanya deklarasi type) masuk ke `<name>.js`, di depan kodenya.
  * 4. File `.js` di src/ yang belum dikonversi disalin apa adanya, begitu juga
  *    `appsscript.json` dan, kalau ada di lokal, file privat `Z Internal *.js` (tidak ada di git).
  * 5. Build gagal kalau `class`, `const`, `let`, atau `function` top-level dideklarasikan dua kali,
@@ -23,7 +24,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const jKompactVersion: string = (JSON.parse as (text: string) => { version: string })(readFileSync('node_modules/@jund-fauz/j-kompact/package.json', 'utf8')).version,
@@ -53,6 +54,21 @@ const jKompactVersion: string = (JSON.parse as (text: string) => { version: stri
     'Object.js': 'JS-Object.js',
     'String.js': 'JS-String.js',
     'Type.js': 'Z Type.js'
+  },
+  // Folder di src/ -> prefix nama file library. File langsung di src/ tidak dapat prefix.
+  PREFIX_OF: Record<string, string> = {
+    AppScript: 'GAS-',
+    Drive: 'F-',
+    // Tanpa prefix: nama filenya dipakai apa adanya (`Cache.ts`, `JS-String.ts`, `Z Type.ts`)
+    Etc: '',
+    Spreadsheet: 'DS-',
+    Test: 'T-'
+  },
+  // Folder di src/ yang semua filenya digabung jadi satu file library bernama folder itu, sesuai urutan di sini
+  // (class induk sebelum class yang meng-extend-nya): `Spreadsheet/API/Get Fields/*.ts` -> `DS-Get Fields.js`
+  MERGED_FOLDERS: Record<string, string[]> = {
+    'Spreadsheet/API/Get Fields': ['BasePayload', 'Payload', 'Functions'],
+    'Spreadsheet/API/Request Builder': ['RequestBase', 'RequestRead', 'RequestWrite', 'Functions']
   },
   // Di-export oleh file kompact-auto, tapi tidak terlihat oleh project yang memakai library
   KEEP_CONST = ['CacheType'],
@@ -208,12 +224,61 @@ function importAliases(source: string, renamed: Record<string, string>): Record<
   return aliases
 }
 
+/**
+ * Mendaftar file `.ts` dan `.js` di src/ beserta nama file library-nya: `Spreadsheet/Range.ts` -> `Range.ts`.
+ * Prefix-nya ditentukan folder paling atas (`PREFIX_OF`); folder di dalamnya tidak memengaruhi nama.
+ *
+ * @return Path file di src/ (`source`) dan nama berprefix-nya (`name`)
+ * @throws Kalau foldernya belum ada di `PREFIX_OF`, nama filenya masih memakai prefix folder itu, atau nama hasilnya kembar
+ */
+function listSources(): Array<{ source: string, name: string }> {
+  const sources = new Map<string, string>()
+  for (const path of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
+    if (!/\.[jt]s$/.test(path))
+      continue
+    const source = path.replaceAll('\\', '/'),
+      folder = source.includes('/') ? source.split('/')[0]! : null,
+      prefix = folder === null ? '' : PREFIX_OF[folder]
+    if (prefix === undefined)
+      throw Error(`No prefix for the folder src/${folder} (add it to PREFIX_OF)`)
+    if (prefix && basename(source).startsWith(prefix))
+      throw Error(`src/${source} already gets the prefix '${prefix}' from its folder: remove it from the file name`)
+    // Subfolder `types/` dianggap bagian dari folder di atasnya. `buildGas()` mengenali file type dari akhiran `.types.ts`
+    const isType = /\/types\/[^/]+\.ts$/.test(source),
+      parent = dirname(source).replace(/\/types$/, ''),
+      file = isType ? basename(source).replace(/(\.types)?\.ts$/, '.types.ts') : basename(source),
+      parts = MERGED_FOLDERS[parent]
+    if (parts && !isType && !parts.includes(basename(source).replace(/\.[jt]s$/, '')))
+      throw Error(`src/${source} is not listed in MERGED_FOLDERS['${parent}']`)
+    // File yang digabung memakai nama foldernya juga, jadi `RequestBase.ts` boleh ada di beberapa folder
+    const name = prefix + (parts ? `${basename(parent)}~` : '') + file
+    if (sources.has(name))
+      throw Error(`src/${source} and src/${sources.get(name)} both become ${name}`)
+    sources.set(name, source)
+  }
+  return [...sources].map(([name, source]) => ({ source, name }))
+}
+
+const sources = listSources(),
+  // Salinan src/ dengan nama berprefix: `buildGas()` membuang nama folder, jadi prefix dipasang sebelumnya
+  stagedDir = join(partsDir, 'src')
+
 rmSync(outDir, { recursive: true, force: true })
 rmSync(partsDir, { recursive: true, force: true })
+mkdirSync(stagedDir, { recursive: true })
+for (const { source, name } of sources)
+  if (name.endsWith('.ts'))
+    copyFileSync(join('src', source), join(stagedDir, name))
+// `buildGas()` butuh file kode untuk setiap `.types.ts`: di folder yang digabung namanya bebas, jadi dibuatkan file kosong
+const typesOnly = sources.map(({ name }) => name)
+  .filter(name => name.includes('~') && name.endsWith('.types.ts') && !sources.some(other => other.name === name.replace('.types.ts', '.ts')))
+  .map(name => name.replace('.types.ts', '.ts'))
+for (const name of typesOnly)
+  writeFileSync(join(stagedDir, name), 'export {}\n')
 
 // 1. Bangun kedua sumber
 const jKompactFiles: string[] = await buildGas({ srcDir: join(jKompactDir, 'src'), outDir: join(partsDir, 'j-kompact'), header: '' }),
-  ownFiles: string[] = await buildGas({ srcDir: 'src', outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
+  ownFiles: string[] = await buildGas({ srcDir: stagedDir, outDir: join(partsDir, 'kompact-auto'), header: '', keepConst: KEEP_CONST })
 const read = (part: string, file: string) => readFileSync(join(partsDir, part, file), 'utf8').replace(/^\n/, '')
 
 const unmapped = jKompactFiles.filter(file => !FILE_OF[file])
@@ -251,10 +316,27 @@ for (const file of jKompactFiles) {
 const isTypes = (file: string) => file.endsWith('.types.js')
 for (const file of [...ownFiles.filter(isTypes), ...ownFiles.filter(file => !isTypes(file))]) {
   let code = read('kompact-auto', file)
-  const aliases = importAliases(readFileSync(join('src', file.replace(/\.js$/, '.ts')), 'utf8'), renamed)
+  const aliases = importAliases(readFileSync(join(stagedDir, file.replace(/\.js$/, '.ts')), 'utf8'), renamed)
   for (const [alias, name] of Object.entries(aliases))
     code = code.replace(new RegExp(`\\b${alias}\\b`, 'g'), name)
   add(file.replace(/\.types\.js$/, '.js'), code)
+}
+
+// File dari satu folder `MERGED_FOLDERS` digabung, sesuai urutannya
+for (const [folder, parts] of Object.entries(MERGED_FOLDERS)) {
+  const target = PREFIX_OF[folder.split('/')[0]!] + basename(folder),
+    types = typesOnly.filter(name => name.startsWith(`${target}~`)).map(name => name.slice(target.length + 1, -3)),
+    codes = [...types, ...parts].flatMap(part => {
+      const file = `${target}~${part}.js`,
+        code = files.get(file)
+      if (!code)
+        throw Error(`src/${folder}/${part}.ts in MERGED_FOLDERS does not exist`)
+      files.delete(file)
+      return code
+    })
+  if (files.has(`${target}.js`))
+    throw Error(`src/${folder}/ has the same name as a built file (${target}.js)`)
+  files.set(`${target}.js`, codes)
 }
 
 mkdirSync(outDir, { recursive: true })
@@ -266,11 +348,11 @@ for (const [file, parts] of files) {
 }
 
 // 4. File yang disalin apa adanya
-const copied = readdirSync('src').filter(file => file.endsWith('.js'))
-for (const file of copied) {
-  if (files.has(file))
-    throw Error(`src/${file} has the same name as a built file`)
-  copyFileSync(join('src', file), join(outDir, file))
+const copied = sources.filter(({ name }) => name.endsWith('.js'))
+for (const { source, name } of copied) {
+  if (files.has(name))
+    throw Error(`src/${source} has the same name as a built file (${name})`)
+  copyFileSync(join('src', source), join(outDir, name))
 }
 copyFileSync('appsscript.json', join(outDir, 'appsscript.json'))
 // big.js (global `Big`), dipakai `sum({ needPrecision: true })` dari j-kompact

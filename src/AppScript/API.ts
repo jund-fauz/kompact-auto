@@ -1,5 +1,5 @@
-import { parseJson } from './GAS-Functionality.ts'
-import type { JsonSerializable, JsonValue } from './GAS-API.types.ts'
+import { parseJson } from './Internal.ts'
+import type { JsonSerializable, JsonValue } from './types/API.ts'
 
 /**
  * Membuat respons JSON untuk `doGet()` / `doPost()`.
