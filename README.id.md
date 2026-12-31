@@ -810,17 +810,39 @@ Bagian ini untuk mengembangkan kompact-auto itu sendiri.
 git clone https://github.com/jund-fauz/kompact-auto.git
 cd kompact-auto
 bun install
-bun run test       # test suite (Vitest)
+bun run test       # tes yang tidak butuh layanan Google (Vitest)
 bun run typecheck  # tipe src/ dan tests/
 bun run build      # file Apps Script di dist/
 bun run test:gas   # setelah build: tidak ada tipe di dist/ yang jadi any dan tidak ada overload yang hilang (TypeScript 7 dan 5.9)
+bun run build:live # setelah build: dist.live/, library ditambah tes live
+bun run test:live  # menjalankan tes live di project uji (butuh UJI_URL dan UJI_TOKEN)
 ```
 
 Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact versi yang terpasang dari JSR, lalu membangun keduanya menjadi satu folder file Apps Script.
 
 | GitHub Action | Menjalankan |
 |---|---|
-| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`) |
+| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`). Setelah push, job `live` mendorong commit yang sama ke project uji dan menjalankan tes live di sana. Kasus yang gagal membuat run-nya merah dan tercantum di ringkasannya, tapi push-nya sudah terjadi. Butuh secret `GAS_TEST_SCRIPT_ID`, `UJI_URL`, dan `UJI_TOKEN` |
+
+### Tes live
+
+Semua yang memanggil Google (Sheets, Drive, properties) dites di Apps Script dengan spreadsheet asli, bukan dengan tiruan API-nya. Kasusnya ada di `tests/live/` dan tidak pernah ikut ke `dist/`.
+
+Untuk menjalankannya sendiri, push `dist.live/` ke project Apps Script standalone yang khusus untuk tes, lalu jalankan `ujiSemua()` di editornya. Jalankan lagi selama log-nya berakhir dengan `BELUM SELESAI`: Apps Script menghentikan eksekusi setelah 6 menit, jadi setiap eksekusi melanjutkan dari yang sebelumnya. Hasilnya ada di sheet `HASIL` pada spreadsheet uji, yang dibuat saat pertama kali dijalankan: `LULUS`, `GAGAL`, `BATASAN` (keterbatasan yang sudah diketahui), atau `DILEWATI` (beserta alasannya).
+
+| Script Property project uji | Kegunaan |
+|---|---|
+| `UJI_SPREADSHEET_ID` | Spreadsheet uji. Kosong: dibuat sekali, lalu disimpan di sini. Sheet `HASIL` di dalamnya dikosongkan setiap kali tes dimulai |
+| `UJI_EMAIL_KEDUA` | Email akun kedua, untuk `copyEditorFrom()`. Kosong: kasusnya dilewati |
+
+GitHub Actions memulai tesnya lewat web app kecil di project kedua, yang memakai project uji sebagai library dalam mode pengembangan. Yang jalan selalu kode terakhir yang di-push, jadi deploy-nya cukup sekali:
+
+1. Buat dua project standalone di [script.new](https://script.new): project uji dan pelari.
+2. Jalankan `bun run build && bun run build:live`. Isi `dist.live/.clasp.json` dengan `{"scriptId":"<project uji>","rootDir":"."}`, lalu jalankan `bunx @google/clasp push --force` di `dist.live/`.
+3. Di project uji, jalankan `ujiSemua()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Library**: library butuh satu versi yang tersimpan.
+4. Di pelari, tempel `tests/live/pelari/Kode.js` dan `tests/live/pelari/appsscript.json` (tampilkan manifest-nya di **Project Settings**), dengan script ID project uji sebagai `libraryId`. Tambahkan Script Property `UJI_TOKEN` berisi teks acak yang panjang.
+5. Di pelari, jalankan `mintaIzin()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Web app**, dijalankan sebagai Anda, dengan akses untuk siapa saja. Permintaan tanpa token ditolak.
+6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di pelari).
 
 ## Pengembangan dengan bantuan AI
 
