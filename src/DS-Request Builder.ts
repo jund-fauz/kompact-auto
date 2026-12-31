@@ -895,7 +895,7 @@ export class SpreadsheetManipulation {
       log(headerRow)
     switch (type) {
       case Column:
-        optionsForRange.endColumn = 0
+        optionsForRange.endColumn = this.max(Column, { sheet })
         break
       case Row:
         optionsForRange.untilLastRow = true
