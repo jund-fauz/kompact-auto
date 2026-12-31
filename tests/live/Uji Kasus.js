@@ -884,6 +884,23 @@ function ujiBagian7(k) {
       duaSheet(function (n) { cek(2, proteksi(n).length) })
     })
 
+    if (/@gmail\.com$/i.test(saya))
+      ujiKasus(k, 'protect', 'editor tanpa @ dilengkapi jadi alamat Gmail', { api: [6, 2] }, function (cek) {
+        var nama = saya.split('@')[0]
+        var editorAntrean = function (r) {
+          return Array.from(r.requests).filter(function (q) { return !!q.addProtectedRange }).map(function (q) {
+            return Array.from(q.addProtectedRange.protectedRange.editors.users)
+          })
+        }
+        var r = ujiR(k).protect({ range: 'A1:B2', editors: nama })
+        cek([[nama + '@gmail.com'], [nama + '@gmail.com']], editorAntrean(r), 'satu nama')
+        ujiRun(r)
+        duaSheet(function (n) { cek([true], proteksi(n).map(punyaSaya)) })
+        cek([[nama + '@gmail.com', 'orang@contoh.com']], editorAntrean(ujiR(k, k.A).protect({ range: 'D1:D2', editors: [nama, 'orang@contoh.com'] })), 'array, alamat lengkap tetap')
+      })
+    else
+      ujiLewati(k, 'protect', 'editor tanpa @ dilengkapi jadi alamat Gmail', 'akun uji bukan akun Gmail')
+
     ujiKasus(k, 'protect', 'dua kali pada object yang sama tidak menumpuk proteksi', { api: [6, 2] }, function (cek) {
       var r = ujiR(k)
       ujiRun(r.protect({ range: 'A1:B2', editors: saya }))
