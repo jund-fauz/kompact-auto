@@ -831,7 +831,7 @@ export class SpreadsheetManipulation extends RequestRead {
   /**
    * Mengunci range/sheet dengan proteksi, mendukung editors, description, unprotectedRange, dan auto-delete proteksi lama.
    * @param options.description - Deskripsi proteksi (default string kosong: tanpa deskripsi).
-   * @param options.editors - Email yang boleh mengedit, satu atau array (default email user yang aktif).
+   * @param options.editors - Email yang boleh mengedit, satu atau array (default email user yang aktif). Yang tidak mengandung `@` dianggap alamat Gmail: `budi` jadi `budi@gmail.com`.
    * @param options.deleteOldProtection - `true`: proteksi lama di dalam range itu, atau proteksi seluruh sheet, dihapus dulu; `false`: dibiarkan (default `true`).
    * @param options.range - Range yang dikunci (default `null`: seluruh sheet terpilih).
    * @param options.unprotectedRange - Range yang tetap bisa diedit; hanya dipakai tanpa `range` (default `null`: tidak ada).
@@ -893,7 +893,11 @@ export class SpreadsheetManipulation extends RequestRead {
         toInput.description = description
       if (editors)
         toInput.editors = {
-          users: lazyWrap(editors)
+          users: lazyWrap(editors).map(editor => {
+            if (!editor.includes('@'))
+              editor += '@gmail.com'
+            return editor
+          })
         }
       if (unprotectedRanges)
         toInput.unprotectedRanges = unprotectedRanges[range]
