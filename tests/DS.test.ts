@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { initObject } from '@jund-fauz/j-kompact'
-import { toSheetsAPIColor } from '../src/DS-Color.ts'
-import { getColumnIndex, getColumnLetter, getColumnNum } from '../src/DS-Column.ts'
-import { toSpreadsheetDate } from '../src/DS-Date.ts'
-import { formula } from '../src/DS-Formula.ts'
-import { buildPayload, fields } from '../src/DS-Payload.ts'
-import { editRange, toA1Notation } from '../src/DS-Range.ts'
+import { toSheetsAPIColor } from '../src/Spreadsheet/API/Color.ts'
+import { getColumnIndex, getColumnLetter, getColumnNum } from '../src/Spreadsheet/Range/Column.ts'
+import { toSpreadsheetDate } from '../src/Spreadsheet/API/Date.ts'
+import { formula } from '../src/Spreadsheet/API/Formula.ts'
+import { buildPayload, fields } from '../src/Spreadsheet/API/Get Fields/Functions.ts'
+import { editRange, toA1Notation } from '../src/Spreadsheet/Range/Range.ts'
 
 describe('DS-Column', () => {
   it('converts column numbers and letters', () => {
@@ -75,7 +75,7 @@ describe('DS-Formula', () => {
   })
 })
 
-describe('DS-Payload', () => {
+describe('DS-Get Fields', () => {
   it('builds the fields of a Sheets API request', () => {
     expect(buildPayload(initObject({ sheets: initObject({ properties: ['title'] }) }))).toBe('sheets(properties(title))')
     expect(buildPayload(fields().sheets().properties().title())).toBe('sheets(properties(title))')

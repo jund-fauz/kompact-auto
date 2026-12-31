@@ -1,11 +1,13 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { KArray, KObject } from '@jund-fauz/j-kompact'
-import { getEventDetail, getRemoteEventDetail } from '../src/DS-Event.ts'
-import { getFileIdByName, getFileIdsIn } from '../src/F-Drive.ts'
-import type { Event } from '../src/DS-Event.types.ts'
-import type { JsonValue } from '../src/GAS-API.types.ts'
-import type { Storage } from '../src/GAS-Storage.ts'
-import type { StoredValue } from '../src/GAS-Storage.types.ts'
+import { getEventDetail, getRemoteEventDetail } from '../src/Spreadsheet/Event/Event.ts'
+import { getFileIdByName, getFileIdsIn } from '../src/Drive/Drive.ts'
+import type { Event } from '../src/Spreadsheet/Event/types/Event.ts'
+import type { JsonValue } from '../src/AppScript/types/API.ts'
+import type { Storage } from '../src/AppScript/Storage.ts'
+import type { StoredValue } from '../src/AppScript/types/Storage.ts'
+import type { RequestRead } from '../src/Spreadsheet/API/Request Builder/RequestRead.ts'
+import type { SpreadsheetManipulation } from '../src/Spreadsheet/API/Request Builder/RequestWrite.ts'
 
 // Dicek oleh `bun run typecheck`. Function-nya tidak dijalankan, karena butuh API Google: hasilnya dites di tests/live/
 describe('types', () => {
@@ -32,5 +34,12 @@ describe('types', () => {
   it('types the column of an event after columnInLetter', () => {
     expectTypeOf((event: Event) => getEventDetail(event).column).returns.toEqualTypeOf<number>()
     expectTypeOf((event: Event) => getRemoteEventDetail(event, { columnInLetter: true }).column).returns.toEqualTypeOf<string>()
+  })
+
+  it('keeps every method after a chained method of the base classes', () => {
+    expectTypeOf((request: SpreadsheetManipulation) => request.selectSheet('A')).returns.toEqualTypeOf<SpreadsheetManipulation>()
+    expectTypeOf((request: SpreadsheetManipulation) => request.addRequests([]).setHeaderRow(2).inputAsRaw().setValues('A1', 'x').merge('A1:B1')).returns.toEqualTypeOf<SpreadsheetManipulation>()
+    // @ts-expect-error - Lapisan baca tidak punya method yang mengubah spreadsheet
+    expectTypeOf((request: RequestRead) => request.selectSheet('A').setValues('A1', 'x')).toBeFunction()
   })
 })
