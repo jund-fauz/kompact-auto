@@ -822,7 +822,7 @@ The source is TypeScript in `src/`. `bun run build` downloads the source of the 
 
 | GitHub Action | Runs |
 |---|---|
-| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project (no version is created: versions are made by hand). Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets. After the push, the `live` job pushes the same commit to the test project and runs the live tests there. A failed case makes the run red and is listed in its summary, but the push has already happened. Needs the `GAS_TEST_SCRIPT_ID`, `UJI_URL` and `UJI_TOKEN` secrets |
+| `push-gas.yml` | On a push to `main` that changes the source: the checks, the build, `clasp push` to the Apps Script project (no version is created: versions are made by hand). Needs the `GAS_SCRIPT_ID` and `CLASPRC_JSON` (a `.clasprc.json` from `clasp login`) secrets. After the push, the `live` job pushes the same commit to the test project and runs the live tests there. A failed case makes the run red and is listed in its summary, but the push has already happened. A newer run stops the live tests of an older one, whose summary then shows the cases finished so far; the push itself is never stopped. Needs the `GAS_TEST_SCRIPT_ID`, `UJI_URL` and `UJI_TOKEN` secrets |
 
 ### Live tests
 
