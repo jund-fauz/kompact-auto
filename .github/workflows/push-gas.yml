@@ -7,6 +7,13 @@ name: Push to Google Apps Script
 # Secret yang dibutuhkan:
 # - GAS_SCRIPT_ID: script ID project Apps Script.
 # - CLASPRC_JSON: isi ~/.clasprc.json setelah `clasp login` (clasp 3.x).
+#
+# Setelah push berhasil, job `live` mendorong kode yang sama beserta tests/live/ ke project uji, lalu menjalankan
+# tesnya di sana. Tes yang gagal membuat run ini merah, tapi tidak membatalkan push yang sudah terjadi.
+# Secret tambahannya (cara membuatnya ada di README, bagian Development):
+# - GAS_TEST_SCRIPT_ID: script ID project uji. Tidak boleh sama dengan GAS_SCRIPT_ID.
+# - UJI_URL: URL web app pelari (berakhiran /exec).
+# - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project pelari.
 
 on:
   push:
@@ -95,3 +102,60 @@ jobs:
         run: |
           printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
           $CLASP push --force
+
+  live:
+    name: Live tests in Apps Script
+    needs: push
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check the test secrets
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_TEST_SCRIPT_ID: ${{ secrets.GAS_TEST_SCRIPT_ID }}
+          UJI_URL: ${{ secrets.UJI_URL }}
+          UJI_TOKEN: ${{ secrets.UJI_TOKEN }}
+        run: |
+          problem=
+          for name in GAS_TEST_SCRIPT_ID UJI_URL UJI_TOKEN; do
+            [ -n "${!name}" ] || problem="$problem Missing secret $name."
+          done
+          if [ -n "$GAS_TEST_SCRIPT_ID" ] && [ "$GAS_TEST_SCRIPT_ID" = "$GAS_SCRIPT_ID" ]; then
+            problem="$problem GAS_TEST_SCRIPT_ID must not be the production project."
+          fi
+          if [ -n "$problem" ]; then
+            echo "::error title=Live tests not run::$problem"
+            echo "## Tes live: TIDAK DIJALANKAN" >> "$GITHUB_STEP_SUMMARY"
+            echo "$problem" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Dibangun ulang dari commit yang sama. dist/ tidak dioper lewat artifact: repo ini publik dan isinya memuat file privat
+      - name: Build the library and the live tests
+        run: |
+          bun run build
+          bun run build:live
+
+      - name: Push to the test project
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_TEST_SCRIPT_ID: ${{ secrets.GAS_TEST_SCRIPT_ID }}
+        working-directory: dist.live
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"."}' "$GAS_TEST_SCRIPT_ID" > .clasp.json
+          $CLASP push --force
+
+      - name: Run the live tests
+        env:
+          UJI_URL: ${{ secrets.UJI_URL }}
+          UJI_TOKEN: ${{ secrets.UJI_TOKEN }}
+        run: bun run test:live
