@@ -842,7 +842,7 @@ GitHub Actions memulai tesnya lewat web app kecil di project kedua, yang memakai
 3. Di project uji, jalankan `ujiSemua()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Library**: library butuh satu versi yang tersimpan.
 4. Di runner, tempel `tests/live/runner/Kode.js` dan `tests/live/runner/appsscript.json` (tampilkan manifest-nya di **Project Settings**), dengan script ID project uji sebagai `libraryId`. Tambahkan Script Property `UJI_TOKEN` berisi teks acak yang panjang.
 5. Di runner, jalankan `mintaIzin()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Web app**, dijalankan sebagai Anda, dengan akses untuk siapa saja. Permintaan tanpa token ditolak.
-6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di runner).
+6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `CLASPRC_TEST_JSON` (`.clasprc.json` dari akun yang bisa mengedit project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di runner).
 
 ## Pengembangan dengan bantuan AI
 

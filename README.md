@@ -842,7 +842,7 @@ GitHub Actions starts the tests through a small web app in a second project, whi
 3. In the test project, run `ujiSemua()` once and accept the permissions. Then choose **Deploy > New deployment > Library**: a library needs one saved version.
 4. In the runner, paste `tests/live/runner/Kode.js` and `tests/live/runner/appsscript.json` (show the manifest in **Project Settings**), with the script ID of the test project as `libraryId`. Add the Script Property `UJI_TOKEN` with a long random text.
 5. In the runner, run `mintaIzin()` once and accept the permissions. Then choose **Deploy > New deployment > Web app**, executed as you, with access for anyone. Requests without the token are refused.
-6. Add the GitHub secrets `GAS_TEST_SCRIPT_ID` (the test project), `UJI_URL` (the web app URL that ends in `/exec`) and `UJI_TOKEN` (the same text as in the runner).
+6. Add the GitHub secrets `GAS_TEST_SCRIPT_ID` (the test project), `CLASPRC_TEST_JSON` (a `.clasprc.json` from an account that can edit the test project), `UJI_URL` (the web app URL that ends in `/exec`) and `UJI_TOKEN` (the same text as in the runner).
 
 ## AI-assisted development
 
