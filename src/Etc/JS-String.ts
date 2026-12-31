@@ -1,5 +1,5 @@
 import { KString as BaseKString } from '@jund-fauz/j-kompact'
-import { getFileIdByName } from './F-Drive.ts'
+import { getFileIdByName } from '../Drive/Drive.ts'
 
 /**
  * `KString` dari j-kompact, ditambah method Google Drive.

@@ -306,7 +306,7 @@ MASTER.createRequest(null, 'JAN').values('A1:B10', { isAll: true, stack: MASTER.
 | A 2D array, several ranges | Item n for range n, the same in every sheet: a 2D item as it is, a row on every row of the range |
 | A function | Called once per resolved range with `(sheetName, startColumnLetter, startRow)`. It returns a 2D array (written as it is), an array (one row, on every row of the range) or one value (every cell) |
 
-A `formula()` object (`DSFormula`) inside `values` is replaced by the result of its `build()` method. The size of a range comes from its A1 notation: a range without an end row (`'A2:C'`) goes to the last row of the sheet with content (`getLastRow()`), and one without an end column (`'A2:4'`) to the last column with content (`getLastColumn()`), with at least one row or column; both open the spreadsheet with `SpreadsheetApp.openById()`. The empty rows and columns after them are not filled. Several ranges means an array of strings, of `[row, column, options]` arrays, or of objects. Options: the options of the resolved ranges, `sheet` (default the selected sheets), `except` (default `null`; sheet names left out), `includeInvalid` (default `false`; `true` keeps the skipped ranges), `withoutSheet` (default `false`; `true` sends the ranges without sheet name); and `isRaw` (default `false`), which is read but not used: call `inputAsRaw()`. Throws `Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.` (`The number of values and ranges given as parameters is not the same.`) when `range` is an array of strings, `values` is a 2D array, and their lengths are not the same.
+A `formula()` object (`KFormula`) inside `values` is replaced by the result of its `build()` method. The size of a range comes from its A1 notation: a range without an end row (`'A2:C'`) goes to the last row of the sheet with content (`getLastRow()`), and one without an end column (`'A2:4'`) to the last column with content (`getLastColumn()`), with at least one row or column; both open the spreadsheet with `SpreadsheetApp.openById()`. The empty rows and columns after them are not filled. Several ranges means an array of strings, of `[row, column, options]` arrays, or of objects. Options: the options of the resolved ranges, `sheet` (default the selected sheets), `except` (default `null`; sheet names left out), `includeInvalid` (default `false`; `true` keeps the skipped ranges), `withoutSheet` (default `false`; `true` sends the ranges without sheet name); and `isRaw` (default `false`), which is read but not used: call `inputAsRaw()`. Throws `Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.` (`The number of values and ranges given as parameters is not the same.`) when `range` is an array of strings, `values` is a 2D array, and their lengths are not the same.
 
 | Method | Result |
 |---|---|
@@ -479,7 +479,7 @@ MASTER.toSheetsAPIColor('f00')      // { red: 1, green: 0, blue: 0 }
 
 ## Formula
 
-`formula()` returns a `DSFormula`, a small builder of spreadsheet formulas. The formula is kept in `payload` without `=`; `toString()` gives it with `=`, so it can be put in a template string or passed to `setFormula()`:
+`formula()` returns a `KFormula`, a small builder of spreadsheet formulas. The formula is kept in `payload` without `=`; `toString()` gives it with `=`, so it can be put in a template string or passed to `setFormula()`:
 
 ```js
 MASTER.formula().date(2026, 7, 1).toString()                          // '=DATE(2026, 7, 1)'
@@ -493,13 +493,13 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 
 | Function | Result |
 |---|---|
-| `formula()` | A new `DSFormula` with an empty `payload` (`''`) |
+| `formula()` | A new `KFormula` with an empty `payload` (`''`) |
 
 | Member | Result |
 |---|---|
 | `payload` | The formula without `=` (a property) |
-| `date(...data)` | A **new** `DSFormula` whose payload is `DATE(year, month, date)` (the one-based month), from a date read with j-kompact's `initDate(...data)` in the time zone of the script. `data` is one of: nothing (today); `year, month, date?` (the month is one-based, a number, a numeric string or a month name such as `'JULI'` / `'JUL'`; a missing day is `1`); one number (a **timestamp** in milliseconds, not a year); a date string (`new Date(string)`); a `Date` or a `KDate`; or an object `{ year, month, date }`, where `year` (default: the current year), `month` (default: the current month; one-based, a number or a month name) and `date` (default: today's day of the month) can each be left out. The `DSFormula` it is called on is not changed |
-| `set(newPayload)` | A **new** `DSFormula` whose payload is `newPayload` (written without `=`). The `DSFormula` it is called on is not changed |
+| `date(...data)` | A **new** `KFormula` whose payload is `DATE(year, month, date)` (the one-based month), from a date read with j-kompact's `initDate(...data)` in the time zone of the script. `data` is one of: nothing (today); `year, month, date?` (the month is one-based, a number, a numeric string or a month name such as `'JULI'` / `'JUL'`; a missing day is `1`); one number (a **timestamp** in milliseconds, not a year); a date string (`new Date(string)`); a `Date` or a `KDate`; or an object `{ year, month, date }`, where `year` (default: the current year), `month` (default: the current month; one-based, a number or a month name) and `date` (default: today's day of the month) can each be left out. The `KFormula` it is called on is not changed |
+| `set(newPayload)` | A **new** `KFormula` whose payload is `newPayload` (written without `=`). The `KFormula` it is called on is not changed |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. An empty payload gives `'='` |
 | `build()` | The formula with `=`, the same as `toString()` (used by `setValues()`) |
 
@@ -776,7 +776,7 @@ The prefix of a file name tells its platform.
 | `DS-Date` | `toSpreadsheetDate`: a date as a spreadsheet date number |
 | `DS-Event` | `getEventDetail`, `getRemoteEventDetail`: the details of an edit event |
 | `DS-Formula` | `formula`: builds spreadsheet formulas |
-| `DS-Payload` | `buildPayload`: payloads for the Sheets API |
+| `DS-Get Fields` | `buildPayload`: payloads for the Sheets API |
 | `DS-Range` | `editRange`, `toA`: ranges and A1 notation |
 | `DS-Request Builder` | `createRequest`: builds and sends Sheets API batch requests |
 | `DS-Session` | `me`: the active user |
@@ -818,7 +818,7 @@ bun run build:live # after the build: dist.live/, the library plus the live test
 bun run test:live  # runs the live tests in the test project (needs UJI_URL and UJI_TOKEN)
 ```
 
-The source is TypeScript in `src/`. `bun run build` downloads the source of the installed j-kompact version from JSR and builds both into one folder of Apps Script files.
+The source is TypeScript in `src/`. `bun run build` downloads the source of the installed j-kompact version from JSR and builds both into one folder of Apps Script files. A folder in `src/` gives its files the prefix set in `PREFIX_OF` of `scripts/build-gas.ts` (`src/Spreadsheet/Range/Range.ts` becomes `DS-Range.js`); files directly in `src/` or in `src/Etc/` keep their name. The files of a folder listed in `MERGED_FOLDERS` become one file named after that folder (`src/Spreadsheet/API/Request Builder/*.ts` becomes `DS-Request Builder.js`).
 
 | GitHub Action | Runs |
 |---|---|

@@ -306,7 +306,7 @@ MASTER.createRequest(null, 'JAN').values('A1:B10', { isAll: true, stack: MASTER.
 | Array 2D, beberapa range | Item ke-n untuk range ke-n, sama untuk setiap sheet: item 2D apa adanya, sebuah baris di setiap baris range itu |
 | Function | Dipanggil sekali per range yang sudah diproses dengan `(sheetName, startColumnLetter, startRow)`. Function itu mengembalikan array 2D (ditulis apa adanya), array (satu baris, di setiap baris range itu), atau satu value (semua cell) |
 
-Object `formula()` (`DSFormula`) di dalam `values` diganti hasil method `build()`-nya. Ukuran range diambil dari notasi A1-nya: range tanpa baris akhir (`'A2:C'`) sampai baris terakhir yang ada isinya di sheet itu (`getLastRow()`), dan range tanpa kolom akhir (`'A2:4'`) sampai kolom terakhir yang ada isinya (`getLastColumn()`), minimal satu baris atau kolom; keduanya membuka spreadsheet dengan `SpreadsheetApp.openById()`. Baris dan kolom kosong setelahnya tidak diisi. Beberapa range berarti array berisi string, array `[row, column, options]`, atau object. Opsi: opsi range yang diproses, `sheet` (default sheet terpilih), `except` (default `null`; nama sheet yang dilewati), `includeInvalid` (default `false`; `true` tetap menyertakan range yang dilewati), `withoutSheet` (default `false`; `true` mengirim range tanpa nama sheet); dan `isRaw` (default `false`), yang dibaca tapi tidak dipakai: panggil `inputAsRaw()`. Error `Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.` (`The number of values and ranges given as parameters is not the same.`) kalau `range` berupa array string, `values` berupa array 2D, dan panjang keduanya berbeda.
+Object `formula()` (`KFormula`) di dalam `values` diganti hasil method `build()`-nya. Ukuran range diambil dari notasi A1-nya: range tanpa baris akhir (`'A2:C'`) sampai baris terakhir yang ada isinya di sheet itu (`getLastRow()`), dan range tanpa kolom akhir (`'A2:4'`) sampai kolom terakhir yang ada isinya (`getLastColumn()`), minimal satu baris atau kolom; keduanya membuka spreadsheet dengan `SpreadsheetApp.openById()`. Baris dan kolom kosong setelahnya tidak diisi. Beberapa range berarti array berisi string, array `[row, column, options]`, atau object. Opsi: opsi range yang diproses, `sheet` (default sheet terpilih), `except` (default `null`; nama sheet yang dilewati), `includeInvalid` (default `false`; `true` tetap menyertakan range yang dilewati), `withoutSheet` (default `false`; `true` mengirim range tanpa nama sheet); dan `isRaw` (default `false`), yang dibaca tapi tidak dipakai: panggil `inputAsRaw()`. Error `Jumlah value dan range yang dimasukkan sebagai parameter tidak sama.` (`The number of values and ranges given as parameters is not the same.`) kalau `range` berupa array string, `values` berupa array 2D, dan panjang keduanya berbeda.
 
 | Method | Hasil |
 |---|---|
@@ -479,7 +479,7 @@ MASTER.toSheetsAPIColor('f00')      // { red: 1, green: 0, blue: 0 }
 
 ## Formula
 
-`formula()` mengembalikan `DSFormula`, builder kecil untuk formula spreadsheet. Formula disimpan di `payload` tanpa `=`; `toString()` menghasilkannya dengan `=`, jadi bisa dimasukkan ke template string atau dikirim ke `setFormula()`:
+`formula()` mengembalikan `KFormula`, builder kecil untuk formula spreadsheet. Formula disimpan di `payload` tanpa `=`; `toString()` menghasilkannya dengan `=`, jadi bisa dimasukkan ke template string atau dikirim ke `setFormula()`:
 
 ```js
 MASTER.formula().date(2026, 7, 1).toString()                          // '=DATE(2026, 7, 1)'
@@ -493,13 +493,13 @@ sheet.getRange('B2').setFormula(MASTER.formula().date(2026, 7, 1).toString())
 
 | Fungsi | Hasil |
 |---|---|
-| `formula()` | `DSFormula` baru dengan `payload` kosong (`''`) |
+| `formula()` | `KFormula` baru dengan `payload` kosong (`''`) |
 
 | Member | Hasil |
 |---|---|
 | `payload` | Formula tanpa `=` (properti) |
-| `date(...data)` | `DSFormula` **baru** dengan payload `DATE(year, month, date)` (bulan mulai dari 1), dari tanggal yang dibaca dengan `initDate(...data)` milik j-kompact dalam zona waktu script. `data` berupa salah satu dari: tanpa argumen (hari ini); `year, month, date?` (bulan mulai dari 1, berupa angka, string angka, atau nama bulan seperti `'JULI'` / `'JUL'`; hari yang tidak diisi jadi `1`); satu angka (**timestamp** dalam milidetik, bukan tahun); string tanggal (`new Date(string)`); `Date` atau `KDate`; atau object `{ year, month, date }`, yang `year` (default: tahun sekarang), `month` (default: bulan sekarang; mulai dari 1, angka atau nama bulan), dan `date` (default: tanggal hari ini) masing-masing boleh tidak diisi. `DSFormula` yang dipanggil tidak berubah |
-| `set(newPayload)` | `DSFormula` **baru** dengan payload `newPayload` (ditulis tanpa `=`). `DSFormula` yang dipanggil tidak berubah |
+| `date(...data)` | `KFormula` **baru** dengan payload `DATE(year, month, date)` (bulan mulai dari 1), dari tanggal yang dibaca dengan `initDate(...data)` milik j-kompact dalam zona waktu script. `data` berupa salah satu dari: tanpa argumen (hari ini); `year, month, date?` (bulan mulai dari 1, berupa angka, string angka, atau nama bulan seperti `'JULI'` / `'JUL'`; hari yang tidak diisi jadi `1`); satu angka (**timestamp** dalam milidetik, bukan tahun); string tanggal (`new Date(string)`); `Date` atau `KDate`; atau object `{ year, month, date }`, yang `year` (default: tahun sekarang), `month` (default: bulan sekarang; mulai dari 1, angka atau nama bulan), dan `date` (default: tanggal hari ini) masing-masing boleh tidak diisi. `KFormula` yang dipanggil tidak berubah |
+| `set(newPayload)` | `KFormula` **baru** dengan payload `newPayload` (ditulis tanpa `=`). `KFormula` yang dipanggil tidak berubah |
 | `toString()` | `'=' + payload`: `'=DATE(2026, 7, 1)'`. Payload kosong menghasilkan `'='` |
 | `build()` | Formula dengan `=`, sama dengan `toString()` (dipakai `setValues()`) |
 
@@ -776,7 +776,7 @@ Prefix nama file menunjukkan platformnya.
 | `DS-Date` | `toSpreadsheetDate`: tanggal sebagai angka tanggal spreadsheet |
 | `DS-Event` | `getEventDetail`, `getRemoteEventDetail`: detail event edit |
 | `DS-Formula` | `formula`: membuat formula spreadsheet |
-| `DS-Payload` | `buildPayload`: payload untuk Sheets API |
+| `DS-Get Fields` | `buildPayload`: payload untuk Sheets API |
 | `DS-Range` | `editRange`, `toA`: range dan notasi A1 |
 | `DS-Request Builder` | `createRequest`: membuat dan mengirim batch request Sheets API |
 | `DS-Session` | `me`: user yang aktif |
@@ -818,7 +818,7 @@ bun run build:live # setelah build: dist.live/, library ditambah tes live
 bun run test:live  # menjalankan tes live di project uji (butuh UJI_URL dan UJI_TOKEN)
 ```
 
-Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact versi yang terpasang dari JSR, lalu membangun keduanya menjadi satu folder file Apps Script.
+Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact versi yang terpasang dari JSR, lalu membangun keduanya menjadi satu folder file Apps Script. Folder di `src/` memberi file di dalamnya prefix yang diatur di `PREFIX_OF` pada `scripts/build-gas.ts` (`src/Spreadsheet/Range/Range.ts` menjadi `DS-Range.js`); file yang langsung di `src/` atau di `src/Etc/` namanya tetap. File di folder yang terdaftar di `MERGED_FOLDERS` digabung menjadi satu file bernama folder itu (`src/Spreadsheet/API/Request Builder/*.ts` menjadi `DS-Request Builder.js`).
 
 | GitHub Action | Menjalankan |
 |---|---|

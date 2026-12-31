@@ -1,7 +1,7 @@
 import { isObject, KObject, localize } from '@jund-fauz/j-kompact'
-import { initString } from './JS-String.ts'
-import { ButtonSet, ui } from './Z Type.ts'
-import type { JsonSerializable } from './GAS-API.types.ts'
+import { initString } from '../../Etc/JS-String.ts'
+import { ButtonSet, ui } from '../../Etc/Z Type.ts'
+import type { JsonSerializable } from '../../AppScript/types/API.ts'
 
 /**
  * Menampilkan toast di spreadsheet yang aktif.

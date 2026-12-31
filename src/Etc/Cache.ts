@@ -1,5 +1,5 @@
 import { parse, toString } from '@jund-fauz/j-kompact'
-import type { GlobalCache } from './Cache.types.ts'
+import type { GlobalCache } from './types/Cache.ts'
 
 export function getGlobalCache(): GlobalCache {
   if (globalThis._appCache) return globalThis._appCache

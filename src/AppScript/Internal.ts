@@ -1,6 +1,6 @@
 import { retry, type KObject } from '@jund-fauz/j-kompact'
-import type { RetryOptions } from './GAS-Functionality.types.ts'
-import type { JsonValue } from './GAS-API.types.ts'
+import type { RetryOptions } from './types/Internal.ts'
+import type { JsonValue } from './types/API.ts'
 
 /**
  * `retry()` yang mengembalikan hasil `func`, atau `null` kalau semua percobaan gagal.

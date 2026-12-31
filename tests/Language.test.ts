@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '@jund-fauz/j-kompact'
-import { getColumnLetter } from '../src/DS-Column.ts'
-import { editRange } from '../src/DS-Range.ts'
-import { initStorage } from '../src/GAS-Storage.ts'
+import { getColumnLetter } from '../src/Spreadsheet/Range/Column.ts'
+import { editRange } from '../src/Spreadsheet/Range/Range.ts'
+import { initStorage } from '../src/AppScript/Storage.ts'
 
 const storage = () => initStorage({ setProperty: () => {} } as unknown as GoogleAppsScript.Properties.Properties)
 

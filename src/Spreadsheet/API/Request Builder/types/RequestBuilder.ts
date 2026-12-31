@@ -2,11 +2,11 @@ import type { SheetsV4 } from '@jund-fauz/google-apps-script-types'
 import type { KArray, KObject, KString } from '@jund-fauz/j-kompact'
 import type {
   AsFormatted, AsFormula, AsUnformatted, Center, Column, Get, Header, Horizontal, Left, PasteConditionalFormatting, PasteDataValidation, PasteFormat, PasteFormula, PasteNoBorders, PasteNormal, PasteValues, Range, RangeAndSheet, Right, Sheet, Vertical
-} from './Z Type.ts'
-import type { PayloadBuilder } from './DS-Payload.types.ts'
-import type { ColumnNotation, GridRange } from './DS-Range.types.ts'
-import type { DSFormula } from './DS-Formula.ts'
-import type { SpreadsheetManipulation } from './DS-Request Builder.ts'
+} from '../../../../Etc/Z Type.ts'
+import type { PayloadBuilder } from '../../Get Fields/types/Payload.ts'
+import type { ColumnNotation, GridRange } from '../../../Range/types/Range.ts'
+import type { KFormula } from '../../Formula.ts'
+import type { SpreadsheetManipulation } from '../RequestWrite.ts'
 
 export type RawRange = [number, ColumnType, RangeOptions?]
 export type RawRangeWithSheet = [string, number, ColumnType, RangeOptions?]
@@ -26,7 +26,7 @@ export type SheetType = SingleSheetType | Array<SingleSheetType> | KArray<Single
 /** Cell yang dibaca Sheets API. */
 export type CellValue = string | number | boolean
 /** Cell yang ditulis: `null` membiarkan cell-nya apa adanya. */
-export type CellInput = CellValue | null | KString | DSFormula
+export type CellInput = CellValue | null | KString | KFormula
 /** Range `SpreadsheetApp` yang nilainya dibaca. */
 export type CellReader = { getValue: () => CellValue | Date }
 

@@ -1,7 +1,7 @@
 import { log } from '@jund-fauz/j-kompact'
-import { getColumnLetter } from './DS-Column.ts'
-import type { Event, EventDetail, RemoteEventDetail } from './DS-Event.types.ts'
-import type { ColumnNotation } from './DS-Range.types.ts'
+import { getColumnLetter } from '../Range/Column.ts'
+import type { Event, EventDetail, RemoteEventDetail } from './types/Event.ts'
+import type { ColumnNotation } from '../Range/types/Range.ts'
 
 /**
  * Mengubah event edit jadi object biasa, dan mencetak range, value, dan pengeditnya ke log.
