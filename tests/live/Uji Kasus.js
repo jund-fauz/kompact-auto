@@ -112,8 +112,11 @@ function ujiBagian1(k) {
       cek(35, r.max(Row))
     })
 
-    ujiKasus(k, 'timezone', 'sama dengan SpreadsheetApp', { baca: true, api: [2, 0] }, function (cek) {
-      cek(SpreadsheetApp.openById(k.id).getSpreadsheetTimeZone(), ujiR(k).timezone())
+    ujiKasus(k, 'timezone', 'sama dengan yang diatur di spreadsheet', { api: [2, 0] }, function (cek) {
+      // Diatur dulu: untuk spreadsheet ber-timezone Etc/GMT, getSpreadsheetTimeZone() mengembalikan string kosong
+      SpreadsheetApp.openById(k.id).setSpreadsheetTimeZone('Asia/Jakarta')
+      SpreadsheetApp.flush()
+      cek('Asia/Jakarta', ujiR(k).timezone())
     })
 
     ujiKasus(k, 'namedRanges', 'named range buatan uji terbaca', { api: [3, 0] }, function (cek) {
