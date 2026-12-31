@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build": "bun scripts/build-gas.ts",
-    "test:gas": "bun scripts/check-gas.ts"
+    "test:gas": "bun scripts/check-gas.ts",
+    "build:live": "bun scripts/build-live.ts"
   },
   "dependencies": {
     "@jund-fauz/google-apps-script-types": "npm:@jsr/jund-fauz__google-apps-script-types@^0.2.0"
