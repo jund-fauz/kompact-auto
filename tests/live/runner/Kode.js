@@ -1,5 +1,5 @@
 /*
- * Project pelari: web app yang menjalankan tes live di project uji saat dipanggil GitHub Actions.
+ * Project runner: web app yang menjalankan tes live di project uji saat dipanggil GitHub Actions.
  * Dipasang sekali secara manual (langkahnya di README, bagian Development) dan tidak perlu di-deploy ulang:
  * library UJI memakai mode pengembangan, jadi yang jalan selalu kode terakhir yang di-push ke project uji.
  *

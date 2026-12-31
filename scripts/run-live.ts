@@ -1,13 +1,13 @@
 /**
- * Menjalankan tes live di project uji lewat web app pelari, dan menunggu hasilnya (bun run test:live).
+ * Menjalankan tes live di project uji lewat web app runner, dan menunggu hasilnya (bun run test:live).
  *
  * Satu panggilan menjalankan tes selama beberapa menit (satu eksekusi Apps Script dibatasi 6 menit), lalu dipanggil lagi
  * dengan `jalan` yang sama sampai selesai. Exit code 1 kalau ada kasus GAGAL, kalau tidak ada yang LULUS,
  * atau kalau tesnya tidak selesai. Kasus yang gagal ditulis di log dan `$GITHUB_STEP_SUMMARY`.
  *
  * Variabel lingkungan:
- * - UJI_URL: URL web app pelari (berakhiran /exec).
- * - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project pelari.
+ * - UJI_URL: URL web app runner (berakhiran /exec).
+ * - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project runner.
  * - GITHUB_SHA: commit yang sudah dipush ke project uji (default `lokal`, sama dengan default build:live).
  * - GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT: penanda rangkaian tes (default: waktu sekarang).
  * - UJI_BATAS_MENIT: batas waktu menunggu seluruh tes (default `45`).
@@ -72,7 +72,7 @@ async function runAll(): Promise<LiveResult> {
           console.log(`Lanjut: ${progress}`)
           continue
         case 'ditolak':
-          fail('Web app pelari menolak token: samakan secret UJI_TOKEN dengan Script Property UJI_TOKEN di project pelari.')
+          fail('Web app runner menolak token: samakan secret UJI_TOKEN dengan Script Property UJI_TOKEN di project runner.')
       }
     }
     const trouble = typeof reply === 'string' ? reply : reply.status === 'error' ? `error: ${reply.pesan}` : reply.status

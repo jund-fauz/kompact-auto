@@ -238,7 +238,7 @@ Baris header dan ukuran sheet yang dibaca untuk memproses range disimpan di obje
 | `fillEmpty` | `true` | Mengisi cell yang tidak ada dengan `''` (lihat `isAll` dan `stack`) |
 | `vro` | `MASTER.AsFormatted` | Value render option: `MASTER.AsFormatted`, `MASTER.AsUnformatted`, atau `MASTER.AsFormula` |
 | `notFiltered` | `false` | `true`: menghapus baris yang disembunyikan filter di sheet range pertama (item ke-n dihapus kalau baris ke-n tersembunyi); error saat membaca baris tersembunyi diabaikan dan tidak ada yang dihapus. Dengan `filterViewName`, yang dihapus adalah baris yang disembunyikan filter view itu |
-| `filterViewName` | `null` | Dengan `notFiltered`: nama filter view. Sebuah baris dianggap tersembunyi kalau cell di kolom yang difilter mengandung salah satu hidden value filter view itu, atau kalau filter view punya warna background yang terlihat dan cell-nya berwarna lain. Butuh baris (`isAll: true`) |
+| `filterViewName` | `null` | Dengan `notFiltered`: nama filter view. Sebuah baris dianggap tersembunyi kalau cell di kolom yang difilter mengandung salah satu hidden value filter view itu, atau kalau filter view punya warna background yang terlihat dan merah, hijau, atau biru cell-nya berbeda (komponen yang tidak ada dihitung `0`). Butuh baris (`isAll: true`) |
 | `withRows` | `false` | Dengan `notFiltered`: mengembalikan `{ values, rows }`, dengan `rows` berisi nomor baris `[first, last]` setiap kelompok baris yang terlihat |
 | `dateFormat` | `''` | Memformat item yang berupa object `Date` dengan `KDate.format(dateFormat)`. Sheets API mengembalikan string, angka, dan boolean, jadi opsi ini tidak mengubah value yang dibaca di sini |
 | `assignKeyWith` | `null` | Mengembalikan `KObject`, bukan daftar. `MASTER.Sheet`: satu key per range, nama sheet-nya; `MASTER.Range`: notasi A1 tanpa sheet (`'A1:B5'`); `MASTER.RangeAndSheet`: `'Sheet1!A1:B5'`. Value setiap key adalah daftar rata cell range itu, atau barisnya kalau `isAll`. `MASTER.Header`: satu key per kolom, nama header dalam camel case (baris header sheet terpilih pertama, atau opsi `headerRow` range `[row, column, options]`), dan value-nya daftar cell kolom itu (satu value kalau hanya ada satu baris); butuh baris (`isAll: true`) |
@@ -837,12 +837,12 @@ Untuk menjalankannya sendiri, push `dist.live/` ke project Apps Script standalon
 
 GitHub Actions memulai tesnya lewat web app kecil di project kedua, yang memakai project uji sebagai library dalam mode pengembangan. Yang jalan selalu kode terakhir yang di-push, jadi deploy-nya cukup sekali:
 
-1. Buat dua project standalone di [script.new](https://script.new): project uji dan pelari.
+1. Buat dua project standalone di [script.new](https://script.new): project uji dan runner.
 2. Jalankan `bun run build && bun run build:live`. Isi `dist.live/.clasp.json` dengan `{"scriptId":"<project uji>","rootDir":"."}`, lalu jalankan `bunx @google/clasp push --force` di `dist.live/`.
 3. Di project uji, jalankan `ujiSemua()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Library**: library butuh satu versi yang tersimpan.
-4. Di pelari, tempel `tests/live/pelari/Kode.js` dan `tests/live/pelari/appsscript.json` (tampilkan manifest-nya di **Project Settings**), dengan script ID project uji sebagai `libraryId`. Tambahkan Script Property `UJI_TOKEN` berisi teks acak yang panjang.
-5. Di pelari, jalankan `mintaIzin()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Web app**, dijalankan sebagai Anda, dengan akses untuk siapa saja. Permintaan tanpa token ditolak.
-6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di pelari).
+4. Di runner, tempel `tests/live/runner/Kode.js` dan `tests/live/runner/appsscript.json` (tampilkan manifest-nya di **Project Settings**), dengan script ID project uji sebagai `libraryId`. Tambahkan Script Property `UJI_TOKEN` berisi teks acak yang panjang.
+5. Di runner, jalankan `mintaIzin()` sekali dan setujui izinnya. Lalu pilih **Deploy > New deployment > Web app**, dijalankan sebagai Anda, dengan akses untuk siapa saja. Permintaan tanpa token ditolak.
+6. Tambahkan secret GitHub `GAS_TEST_SCRIPT_ID` (project uji), `UJI_URL` (URL web app yang berakhiran `/exec`), dan `UJI_TOKEN` (teks yang sama dengan di runner).
 
 ## Pengembangan dengan bantuan AI
 

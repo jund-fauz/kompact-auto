@@ -15,7 +15,7 @@ export type LiveResult = {
   catatan: LiveNote[]
 }
 
-/** Semua balasan web app pelari (tests/live/pelari/Kode.js) */
+/** Semua balasan web app runner (tests/live/runner/Kode.js) */
 export type LiveReply = LiveResult
   | { status: 'sibuk' | 'kode-lama', kode: string }
   | { status: 'ditolak' }

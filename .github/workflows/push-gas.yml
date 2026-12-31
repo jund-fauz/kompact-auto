@@ -12,8 +12,8 @@ name: Push to Google Apps Script
 # tesnya di sana. Tes yang gagal membuat run ini merah, tapi tidak membatalkan push yang sudah terjadi.
 # Secret tambahannya (cara membuatnya ada di README, bagian Development):
 # - GAS_TEST_SCRIPT_ID: script ID project uji. Tidak boleh sama dengan GAS_SCRIPT_ID.
-# - UJI_URL: URL web app pelari (berakhiran /exec).
-# - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project pelari.
+# - UJI_URL: URL web app runner (berakhiran /exec).
+# - UJI_TOKEN: token rahasia, sama dengan Script Property UJI_TOKEN di project runner.
 
 on:
   push:
