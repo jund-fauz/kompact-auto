@@ -822,7 +822,7 @@ Source-nya TypeScript di `src/`. `bun run build` mengunduh source j-kompact vers
 
 | GitHub Action | Menjalankan |
 |---|---|
-| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`). Setelah push, job `live` mendorong commit yang sama ke project uji dan menjalankan tes live di sana. Kasus yang gagal membuat run-nya merah dan tercantum di ringkasannya, tapi push-nya sudah terjadi. Butuh secret `GAS_TEST_SCRIPT_ID`, `UJI_URL`, dan `UJI_TOKEN` |
+| `push-gas.yml` | Saat push ke `main` yang mengubah source: pengecekan, build, `clasp push` ke project Apps Script (tanpa membuat versi: versi dibuat secara manual). Butuh secret `GAS_SCRIPT_ID` dan `CLASPRC_JSON` (`.clasprc.json` hasil `clasp login`). Setelah push, job `live` mendorong commit yang sama ke project uji dan menjalankan tes live di sana. Kasus yang gagal membuat run-nya merah dan tercantum di ringkasannya, tapi push-nya sudah terjadi. Run yang lebih baru menghentikan tes live run sebelumnya, dan ringkasan run lama menampilkan kasus yang sudah selesai sampai saat itu; push-nya sendiri tidak pernah dihentikan. Butuh secret `GAS_TEST_SCRIPT_ID`, `UJI_URL`, dan `UJI_TOKEN` |
 
 ### Tes live
 

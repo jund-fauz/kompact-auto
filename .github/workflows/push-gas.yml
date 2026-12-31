@@ -10,6 +10,7 @@ name: Push to Google Apps Script
 #
 # Setelah push berhasil, job `live` mendorong kode yang sama beserta tests/live/ ke project uji, lalu menjalankan
 # tesnya di sana. Tes yang gagal membuat run ini merah, tapi tidak membatalkan push yang sudah terjadi.
+# Kalau ada run baru, tes yang masih berjalan dihentikan dan hasil sementaranya ditulis di ringkasan run lama.
 # Secret tambahannya (cara membuatnya ada di README, bagian Development):
 # - GAS_TEST_SCRIPT_ID: script ID project uji. Tidak boleh sama dengan GAS_SCRIPT_ID.
 # - CLASPRC_TEST_JSON: seperti CLASPRC_JSON, untuk akun yang bisa mengedit project uji.
@@ -30,16 +31,16 @@ on:
       - '.github/workflows/push-gas.yml'
   workflow_dispatch:
 
-concurrency:
-  group: push-gas
-  cancel-in-progress: false
-
 env:
   CLASP: bunx @google/clasp@3.4.1
 
 jobs:
   push:
     runs-on: ubuntu-latest
+    # Push ke project tujuan bergantian, dan tidak pernah dihentikan di tengah
+    concurrency:
+      group: push-gas
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +110,10 @@ jobs:
     needs: push
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Hanya kode terbaru yang perlu dites: tes run sebelumnya dihentikan
+    concurrency:
+      group: live-gas
+      cancel-in-progress: true
 
     steps:
       - name: Check the test secrets
@@ -161,3 +166,13 @@ jobs:
           UJI_URL: ${{ secrets.UJI_URL }}
           UJI_TOKEN: ${{ secrets.UJI_TOKEN }}
         run: bun run test:live
+
+      # Ditulis di step sendiri, karena step tes langsung dimatikan saat run dihentikan
+      - name: Keep the partial result
+        if: cancelled()
+        run: |
+          if [ -f live-partial.md ]; then
+            cat live-partial.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Tes live: DIHENTIKAN sebelum ada hasil" >> "$GITHUB_STEP_SUMMARY"
+          fi

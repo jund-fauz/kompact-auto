@@ -8,6 +8,7 @@ dist
 dist.parts
 dist.check
 dist.live
+live-partial.md
 .j-kompact
 tests/try.ts
 .env

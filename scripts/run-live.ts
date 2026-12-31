@@ -4,6 +4,7 @@
  * Satu panggilan menjalankan tes selama beberapa menit (satu eksekusi Apps Script dibatasi 6 menit), lalu dipanggil lagi
  * dengan `jalan` yang sama sampai selesai. Exit code 1 kalau ada kasus GAGAL, kalau tidak ada yang LULUS,
  * atau kalau tesnya tidak selesai. Kasus yang gagal ditulis di log dan `$GITHUB_STEP_SUMMARY`.
+ * Hasil sementara ditulis ke live-partial.md setiap kali web app membalas, untuk ringkasan run yang dihentikan.
  *
  * Variabel lingkungan:
  * - UJI_URL: URL web app runner (berakhiran /exec).
@@ -13,20 +14,39 @@
  * - UJI_BATAS_MENIT: batas waktu menunggu seluruh tes (default `45`).
  * - UJI_JEDA_DETIK: jeda sebelum mencoba lagi setelah gangguan (default `30`).
  */
-import { appendFileSync } from 'node:fs'
-import type { LiveReply, LiveResult } from './run-live.types.ts'
+import { appendFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { LiveNote, LiveReply, LiveResult } from './run-live.types.ts'
 
 const { UJI_URL, UJI_TOKEN, GITHUB_SHA = 'lokal', GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT = '1', GITHUB_STEP_SUMMARY } = process.env,
   jalan = GITHUB_RUN_ID ? `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}` : `lokal-${Date.now()}`,
   deadline = Date.now() + Number(process.env.UJI_BATAS_MENIT ?? 45) * 60_000,
   retryDelay = Number(process.env.UJI_JEDA_DETIK ?? 30) * 1000,
   // Gangguan berturut-turut yang masih dimaklumi: koneksi putus, eksekusi sebelumnya masih jalan, kode baru belum terbaca
-  MAX_TROUBLES = 15
+  MAX_TROUBLES = 15,
+  PARTIAL_FILE = 'live-partial.md'
 
 /** Menulis ke ringkasan run GitHub Actions; di tempat lain tidak melakukan apa pun. */
 function summarize(text: string) {
   if (GITHUB_STEP_SUMMARY)
     appendFileSync(GITHUB_STEP_SUMMARY, `${text}\n`)
+}
+
+/** Satu tabel Markdown berisi kasus-kasus beserta rinciannya. */
+function table(notes: LiveNote[]): string {
+  const cell = (text: string) => text.replace(/[\r\n]+/g, ' ').replaceAll('|', '\\|').replaceAll('<', '&lt;')
+  return ['| Bagian | Metode | Kasus | Rincian |', '|---|---|---|---|',
+    ...notes.map(({ bagian, metode, kasus, rincian }) => `| ${[bagian, metode, kasus, rincian].map(cell).join(' | ')} |`)].join('\n')
+}
+
+/** Judul ringkasan dan jumlah kasus per status. */
+function heading(title: string, { hitung }: LiveResult): string {
+  return `## Tes live: ${title}\n\n${Object.entries(hitung).map(([status, count]) => `${status}: ${count}`).join(', ')}`
+}
+
+/** Menyimpan hasil sementara: jumlah kasus per status dan kasus yang sudah gagal. */
+function savePartial(result: LiveResult) {
+  const failed = result.catatan.filter(({ status }) => status === 'GAGAL')
+  writeFileSync(PARTIAL_FILE, `${heading('DIHENTIKAN', result)}\n\nTesnya dihentikan sebelum selesai. Ini hasil sampai balasan terakhir.\n${failed.length ? `\n### Kasus yang gagal\n\n${table(failed)}\n` : ''}`)
 }
 
 function fail(message: string): never {
@@ -69,6 +89,7 @@ async function runAll(): Promise<LiveResult> {
         case 'lanjut':
           troubles = 0
           progress = JSON.stringify(reply.hitung)
+          savePartial(reply)
           console.log(`Lanjut: ${progress}`)
           continue
         case 'ditolak':
@@ -87,15 +108,15 @@ async function runAll(): Promise<LiveResult> {
 if (!UJI_URL || !UJI_TOKEN)
   fail('Secret UJI_URL atau UJI_TOKEN belum diisi. Langkah pemasangannya ada di README, bagian Development.')
 
-const { hitung, catatan } = await runAll(),
+rmSync(PARTIAL_FILE, { force: true })
+const result = await runAll(),
+  { hitung, catatan } = result,
   failed = catatan.filter(({ status }) => status === 'GAGAL'),
-  isPassed = !failed.length && !!hitung.LULUS,
-  cell = (text: string) => text.replace(/[\r\n]+/g, ' ').replaceAll('|', '\\|').replaceAll('<', '&lt;'),
-  table = (notes: typeof catatan) => ['| Bagian | Metode | Kasus | Rincian |', '|---|---|---|---|',
-    ...notes.map(({ bagian, metode, kasus, rincian }) => `| ${[bagian, metode, kasus, rincian].map(cell).join(' | ')} |`)].join('\n')
+  isPassed = !failed.length && !!hitung.LULUS
 
 console.log(`Hasil: ${JSON.stringify(hitung)}`)
-summarize(`## Tes live: ${isPassed ? 'LULUS' : 'GAGAL'}\n\n${Object.entries(hitung).map(([status, count]) => `${status}: ${count}`).join(', ')}`)
+rmSync(PARTIAL_FILE, { force: true })
+summarize(heading(isPassed ? 'LULUS' : 'GAGAL', result))
 if (failed.length) {
   summarize(`\n### Kasus yang gagal\n\nKode ini sudah terpasang di project Apps Script tujuan.\n\n${table(failed)}`)
   for (const { bagian, metode, kasus, rincian } of failed)
