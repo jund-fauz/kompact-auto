@@ -19,6 +19,11 @@
 - `export const` jadi `var` (terlihat oleh consumer), kecuali yang ada di `KEEP_CONST` (`CacheType`), yang tetap `const` seperti di master.
 - `Z Internal *.js` berisi data privat: tidak boleh masuk git. Build lokal ikut menyalinnya kalau ada, workflow mengambilnya dari project Apps Script tujuan.
 - Workflow `push-gas.yml` push ke project dari secret `GAS_SCRIPT_ID`. Uji dulu di project Apps Script test sebelum secret diarahkan ke project produksi.
+- **Tes tidak memakai API tiruan (mock)** (keputusan pengguna, 2026-12-30: "hapus mock, tp tes di CI dijalankan stlh push ke app script").
+  - Yang memanggil Google dites di `tests/live/*.js`, di project uji dan spreadsheet asli (`ujiSemua()`). Yang tidak memanggil Google dan pengecekan type tetap di `tests/*.test.ts` (Vitest). `tests/setup.ts` hanya mengisi global yang dibaca saat file dimuat.
+  - `tests/live/` ditulis sebagai JavaScript (sintaks maksimal ES2020) karena disalin apa adanya ke Apps Script. `bun run build:live` menolak nama yang tidak ada dan nama yang bentrok dengan library.
+  - Kasus baru: `ujiKasus()` untuk yang bisa dites, `ujiLewati()` beserta alasannya untuk yang tidak bisa. Kasus tidak boleh bergantung pada kasus lain, karena tes bisa berhenti di antara dua kasus lalu dilanjutkan; kalau terpaksa, pakai `ujiMulaiUtuh()`.
+  - Job `live` di `push-gas.yml` jalan setelah push, di project uji (`GAS_TEST_SCRIPT_ID`), bukan di project produksi. Ringkasannya publik: email dan ID file disamarkan oleh `ujiSamarkan()`.
 - **README.md dan README.id.md WAJIB berformat 100% sama dengan README j-kompact** (badge, tautan bahasa, Why dengan contoh sebelum/sesudah, daftar isi, Background dengan keputusan desain, Scope, Timeline, satu bagian per area dengan contoh kode dan tabel `Method/Function | Result`, Reporting issues, Development, AI-assisted development), tanpa emoji.
 - **Setiap function/method dijelaskan lengkap**: setiap parameter dan nilai default-nya, nilai kembalian, error/log yang dikeluarkan. **WAJIB: setiap key `options` (dan parameter object lain) dideskripsikan satu per satu: kegunaannya, nilai default-nya, dan efek tiap nilainya.** Tidak boleh ada key yang hanya disebut namanya atau default-nya saja. Kalau kode berubah, README ikut diperbarui.
 - README tidak menyebut script ID project Apps Script produksi (tidak publik); instalasi diarahkan ke build sendiri.
